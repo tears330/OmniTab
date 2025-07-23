@@ -71,6 +71,13 @@ export interface SuccessResponse {
   success: boolean;
 }
 
+export interface ClipboardResponse {
+  success: boolean;
+  error?: string;
+}
+
+export type ContentMessageResponse = ClipboardResponse | undefined;
+
 export type BackgroundMessage =
   | SearchTabsMessage
   | SwitchTabMessage

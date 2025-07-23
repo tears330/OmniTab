@@ -987,7 +987,7 @@ describe('Tab Extension Actions', () => {
 
       expect(result).toEqual({
         success: false,
-        error: TAB_MESSAGES.MARKDOWN_COPY_FAILED,
+        error: `${TAB_MESSAGES.MARKDOWN_COPY_FAILED}: Message send failed`,
       });
     });
   });

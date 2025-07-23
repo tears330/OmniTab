@@ -540,6 +540,21 @@ export async function copyTabAsMarkdown(
         return;
       }
 
+      // Check if the tab URL is supported for content scripts
+      if (
+        tab.url.startsWith('chrome://') ||
+        tab.url.startsWith('chrome-extension://') ||
+        tab.url.startsWith('moz-extension://') ||
+        tab.url.startsWith('edge://')
+      ) {
+        resolve({
+          success: false,
+          error:
+            'Cannot copy from browser internal pages. Try a regular web page.',
+        });
+        return;
+      }
+
       // Create safe markdown format: [Title](URL)
       const markdownText = createSafeMarkdownLink(
         tab.title || 'Untitled',
@@ -558,10 +573,25 @@ export async function copyTabAsMarkdown(
           data: { message: TAB_MESSAGES.MARKDOWN_COPIED },
         });
       } catch (error) {
-        resolve({
-          success: false,
-          error: TAB_MESSAGES.MARKDOWN_COPY_FAILED,
-        });
+        // Handle specific error cases
+        const errorMessage =
+          error instanceof Error ? error.message : String(error);
+
+        if (
+          errorMessage.includes('Could not establish connection') ||
+          errorMessage.includes('Receiving end does not exist')
+        ) {
+          resolve({
+            success: false,
+            error:
+              'Content script not loaded. Please refresh the tab and try again.',
+          });
+        } else {
+          resolve({
+            success: false,
+            error: `${TAB_MESSAGES.MARKDOWN_COPY_FAILED}: ${errorMessage}`,
+          });
+        }
       }
     });
   });
