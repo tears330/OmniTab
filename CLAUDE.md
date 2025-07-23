@@ -171,7 +171,7 @@ The main OmniTab component has been refactored into a clean, modular architectur
 2. Dev mode includes visual indicators (e.g., "➡️ Dev" in extension name)
 3. Font assets are bundled and served from `src/assets/fonts/`
 4. Fallback icons are accessible via `chrome.runtime.getURL('icon16.png')` - icons are included in `web_accessible_resources` for production builds
-5. Permissions: `tabs`, `history`, `bookmarks`, `favicon`, `topSites`, `storage`, and `scripting` are configured in manifest, with optional `tabGroups` permission and `<all_urls>` host permissions for clipboard functionality
+5. Permissions: `tabs`, `history`, `bookmarks`, `favicon`, `topSites`, and `storage` are configured in manifest, with optional `tabGroups` permission
 
 ### Code Quality Tools
 

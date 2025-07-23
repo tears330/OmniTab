@@ -547,31 +547,10 @@ export async function copyTabAsMarkdown(
       );
 
       try {
-        // Use Chrome's scripting API to execute clipboard operation in the tab's context
-        await chrome.scripting.executeScript({
-          target: { tabId },
-          func: async (text: string) => {
-            if (!navigator.clipboard) {
-              // Fallback: use document.execCommand (deprecated but more widely supported)
-              const textArea = document.createElement('textarea');
-              textArea.value = text;
-              textArea.style.position = 'fixed';
-              textArea.style.opacity = '0';
-              document.body.appendChild(textArea);
-              textArea.select();
-              const success = document.execCommand('copy');
-              document.body.removeChild(textArea);
-
-              if (!success) {
-                throw new Error('Failed to copy using fallback method');
-              }
-              return { success: true };
-            }
-
-            await navigator.clipboard.writeText(text);
-            return { success: true };
-          },
-          args: [markdownText],
+        // Send message to content script to handle clipboard operation
+        await chrome.tabs.sendMessage(tabId, {
+          type: 'COPY_TO_CLIPBOARD',
+          payload: { text: markdownText },
         });
 
         resolve({
