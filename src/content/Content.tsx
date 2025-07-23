@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import type { ContentMessage } from '@/types';
 
 import { useOmniTabStore } from '@/stores/omniTabStore';
 
@@ -9,11 +10,7 @@ export default function ContentApp() {
   const close = useOmniTabStore((state) => state.close);
 
   useEffect(() => {
-    const handleMessage = async (message: {
-      action?: string;
-      type?: string;
-      payload?: { text: string };
-    }) => {
+    const handleMessage = async (message: ContentMessage) => {
       if (message.action === 'toggle-omnitab') {
         const store = useOmniTabStore.getState();
         if (store.isOpen) {
@@ -21,7 +18,7 @@ export default function ContentApp() {
         } else {
           store.open();
         }
-      } else if (message.type === 'COPY_TO_CLIPBOARD') {
+      } else if (message.action === 'copy-to-clipboard') {
         // Handle clipboard operation in the content script context
         try {
           if (navigator.clipboard && message.payload?.text) {
