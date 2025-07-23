@@ -3,6 +3,64 @@ import type { ExtensionResponse } from '@/types/extension';
 import { TAB_MESSAGES } from './constants';
 
 /**
+ * Escapes special characters in text for use in markdown link titles
+ */
+function escapeMarkdownLinkText(text: string): string {
+  if (!text || typeof text !== 'string') {
+    return 'Untitled';
+  }
+
+  return (
+    text
+      // Escape backslashes first (must be first)
+      .replace(/\\/g, '\\\\')
+      // Escape square brackets that would break markdown link syntax
+      .replace(/\[/g, '\\[')
+      .replace(/\]/g, '\\]')
+      // Replace newlines and tabs with spaces
+      .replace(/[\n\r\t]/g, ' ')
+      // Collapse multiple spaces
+      .replace(/\s+/g, ' ')
+      // Trim whitespace
+      .trim()
+  );
+}
+
+/**
+ * Escapes URLs for use in markdown links
+ */
+function escapeMarkdownUrl(url: string): string {
+  if (!url || typeof url !== 'string') {
+    return '';
+  }
+
+  // Check if URL contains parentheses that could break markdown
+  const hasUnmatchedParens =
+    (url.match(/\(/g) || []).length !== (url.match(/\)/g) || []).length;
+  const hasParens = url.includes('(') || url.includes(')');
+
+  // If URL has parentheses (matched or unmatched), wrap in angle brackets
+  if (hasParens || hasUnmatchedParens) {
+    // Also encode spaces in URLs
+    const encodedUrl = url.replace(/ /g, '%20');
+    return `<${encodedUrl}>`;
+  }
+
+  // For simple URLs, just encode spaces
+  return url.replace(/ /g, '%20');
+}
+
+/**
+ * Creates a safe markdown link from title and URL
+ */
+function createSafeMarkdownLink(title: string, url: string): string {
+  const safeTitle = escapeMarkdownLinkText(title);
+  const safeUrl = escapeMarkdownUrl(url);
+
+  return `[${safeTitle}](${safeUrl})`;
+}
+
+/**
  * Get the current active tab in the current window
  */
 export async function getCurrentActiveTab(): Promise<chrome.tabs.Tab | null> {
@@ -474,7 +532,7 @@ export async function copyTabAsMarkdown(
         return;
       }
 
-      if (!tab.url || !tab.title) {
+      if (!tab.url) {
         resolve({
           success: false,
           error: TAB_MESSAGES.MARKDOWN_COPY_FAILED,
@@ -482,8 +540,11 @@ export async function copyTabAsMarkdown(
         return;
       }
 
-      // Create markdown format: [Title](URL)
-      const markdownText = `[${tab.title}](${tab.url})`;
+      // Create safe markdown format: [Title](URL)
+      const markdownText = createSafeMarkdownLink(
+        tab.title || 'Untitled',
+        tab.url || ''
+      );
 
       try {
         // Use Chrome's scripting API to execute clipboard operation in the tab's context
