@@ -50,8 +50,9 @@
 - **Quick Actions**:
   - `Enter` to switch to tab/open link
   - `Ctrl/Cmd + Enter` for secondary actions (close tab, etc.)
+  - `M` to copy tab as markdown `[Title](URL)`
   - `Cmd/Ctrl + K` to open actions menu
-- **Command Aliases**: Use shortcuts like `t` (tabs), `h` (history), `b` (bookmarks), `>` (commands)
+- **Command Aliases**: Use shortcuts like `t` (tabs), `h` (history), `b` (bookmarks), `cm` (copy markdown), `>` (commands)
 
 ### 🎨 **Modern Interface**
 
@@ -63,6 +64,7 @@
 
 - **Tab Grouping**: Automatically group tabs by domain (`group-by-domain` command)
 - **Duplicate Management**: Find and close duplicate tabs (`close-all-duplicates` command)
+- **Copy as Markdown**: Copy tab title and URL in markdown format (`cm`, `copymd`, or `M` key)
 - **Smart Search**: Context-aware filtering (e.g., "t github" searches only tabs)
 - **Extension Architecture**: Modular, pluggable design for extensibility
 
@@ -74,6 +76,7 @@
    - `t google` - Search only tabs containing "google"
    - `h reddit` - Search only history for "reddit"
    - `b docs` - Search only bookmarks for "docs"
+   - `cm` - Copy current active tab as markdown
    - `> help` - Search available commands
 4. Navigate with arrow keys or `Ctrl+N`/`Ctrl+P`
 5. Press `Enter` to execute primary action or `Cmd+K` for more options
@@ -175,7 +178,7 @@ src/extensions/
 ### 🔧 Core Extensions
 
 - **CoreExtension**: System commands (help, reload, command search)
-- **TabExtension**: Tab search, switching, closing, and management
+- **TabExtension**: Tab search, switching, closing, management, and copy as markdown
 - **HistoryExtension**: Browser history search and navigation
 - **BookmarkExtension**: Bookmark search across folders
 
