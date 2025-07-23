@@ -36,7 +36,7 @@ src/extensions/
 ### Core Extensions
 
 - **CoreExtension** (`src/extensions/core/`) - System commands (help, reload) with modular structure
-- **TabExtension** (`src/extensions/tab/`) - Tab search, switch, close, duplicate management
+- **TabExtension** (`src/extensions/tab/`) - Tab search, switch, close, duplicate management, and copy as markdown
 - **HistoryExtension** (`src/extensions/history/`) - Browser history search
 - **BookmarkExtension** (`src/extensions/bookmark/`) - Bookmark search
 - **TopSitesExtension** (`src/extensions/topsites/`) - Search Chrome's most visited sites
@@ -171,7 +171,7 @@ The main OmniTab component has been refactored into a clean, modular architectur
 2. Dev mode includes visual indicators (e.g., "➡️ Dev" in extension name)
 3. Font assets are bundled and served from `src/assets/fonts/`
 4. Fallback icons are accessible via `chrome.runtime.getURL('icon16.png')` - icons are included in `web_accessible_resources` for production builds
-5. Permissions: `tabs`, `history`, `bookmarks`, `favicon`, `topSites`, and `storage` are configured in manifest, with optional `tabGroups` permission
+5. Permissions: `tabs`, `history`, `bookmarks`, `favicon`, `topSites`, `storage`, and `scripting` are configured in manifest, with optional `tabGroups` permission and `<all_urls>` host permissions for clipboard functionality
 
 ### Code Quality Tools
 
@@ -251,6 +251,7 @@ OmniTab supports multiple navigation methods for maximum accessibility:
 
 - **Instant Search**: Results update as you type
 - **Category Filters**: Use prefixes like "tab", "history", "bookmark", "topsites"
+- **Copy Commands**: Use "cm", "copymd", or "markdown" to copy current active tab as markdown
 - **Fuzzy Matching**: Intelligent scoring with substring and starts-with matching
 - **Category Priority**: Tabs ranked higher than history, history higher than bookmarks, bookmarks higher than topsites
 - **Most Visited Sites**: Access Chrome's top sites for quick navigation
