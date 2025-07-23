@@ -35,7 +35,8 @@ export default defineManifest({
     'storage',
     'tabGroups',
   ],
-  host_permissions: [],
+  optional_permissions: ['tabGroups'],
+  host_permissions: ['<all_urls>'],
   content_security_policy: {
     extension_pages: "script-src 'self'; object-src 'self'",
   },

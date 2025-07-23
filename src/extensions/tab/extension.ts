@@ -16,6 +16,8 @@ import {
   closeOtherTabs,
   closeTab,
   closeTabGroup,
+  copyCurrentTabAsMarkdown,
+  copyTabAsMarkdown,
   getCurrentActiveTab,
   groupTabsByDomain,
   muteTab,
@@ -86,6 +88,14 @@ class TabExtension extends BaseExtension {
       name: 'Close Other Tabs',
       description: 'Close all tabs except the current one',
       alias: [...TAB_ALIASES.CLOSE_OTHER_TABS],
+      type: TabCommandType.ACTION,
+    },
+    {
+      id: TabCommandId.COPY_MARKDOWN,
+      name: 'Copy Current Tab as Markdown',
+      description:
+        'Copy the current active tab title and URL in markdown format',
+      alias: [...TAB_ALIASES.COPY_MARKDOWN],
       type: TabCommandType.ACTION,
     },
   ];
@@ -183,6 +193,10 @@ class TabExtension extends BaseExtension {
             error: 'Tab ID is required for this action',
           };
 
+        case TabCommandId.COPY_MARKDOWN:
+          // Copy current active tab as markdown
+          return copyCurrentTabAsMarkdown();
+
         default:
           // Handle tab-specific actions (switch, close)
           if (payload.resultId) {
@@ -213,6 +227,9 @@ class TabExtension extends BaseExtension {
 
               case TabActionId.BOOKMARK:
                 return addTabToBookmarks(tabId);
+
+              case TabActionId.COPY_MARKDOWN:
+                return copyTabAsMarkdown(tabId);
 
               default:
                 return {

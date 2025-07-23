@@ -457,3 +457,87 @@ export async function addTabToBookmarks(
     });
   });
 }
+
+/**
+ * Copy tab as markdown to clipboard
+ */
+export async function copyTabAsMarkdown(
+  tabId: number
+): Promise<ExtensionResponse> {
+  return new Promise((resolve) => {
+    chrome.tabs.get(tabId, async (tab) => {
+      if (chrome.runtime.lastError) {
+        resolve({
+          success: false,
+          error: chrome.runtime.lastError.message,
+        });
+        return;
+      }
+
+      if (!tab.url || !tab.title) {
+        resolve({
+          success: false,
+          error: TAB_MESSAGES.MARKDOWN_COPY_FAILED,
+        });
+        return;
+      }
+
+      // Create markdown format: [Title](URL)
+      const markdownText = `[${tab.title}](${tab.url})`;
+
+      try {
+        // Use Chrome's scripting API to execute clipboard operation in the tab's context
+        await chrome.scripting.executeScript({
+          target: { tabId },
+          func: async (text: string) => {
+            if (!navigator.clipboard) {
+              // Fallback: use document.execCommand (deprecated but more widely supported)
+              const textArea = document.createElement('textarea');
+              textArea.value = text;
+              textArea.style.position = 'fixed';
+              textArea.style.opacity = '0';
+              document.body.appendChild(textArea);
+              textArea.select();
+              const success = document.execCommand('copy');
+              document.body.removeChild(textArea);
+
+              if (!success) {
+                throw new Error('Failed to copy using fallback method');
+              }
+              return { success: true };
+            }
+
+            await navigator.clipboard.writeText(text);
+            return { success: true };
+          },
+          args: [markdownText],
+        });
+
+        resolve({
+          success: true,
+          data: { message: TAB_MESSAGES.MARKDOWN_COPIED },
+        });
+      } catch (error) {
+        resolve({
+          success: false,
+          error: TAB_MESSAGES.MARKDOWN_COPY_FAILED,
+        });
+      }
+    });
+  });
+}
+
+/**
+ * Copy current active tab as markdown to clipboard
+ */
+export async function copyCurrentTabAsMarkdown(): Promise<ExtensionResponse> {
+  const activeTab = await getCurrentActiveTab();
+  if (!activeTab?.id) {
+    return {
+      success: false,
+      error: 'No active tab found',
+    };
+  }
+
+  return copyTabAsMarkdown(activeTab.id);
+}

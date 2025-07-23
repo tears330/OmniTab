@@ -44,7 +44,7 @@ describe('TabExtension', () => {
       expect(extension.description).toBe(
         'Search, switch, and manage browser tabs'
       );
-      expect(extension.commands).toHaveLength(6);
+      expect(extension.commands).toHaveLength(7);
     });
 
     it('should have correct command definitions', () => {
