@@ -753,7 +753,7 @@ describe('Tab Extension Actions', () => {
         expect.any(Function)
       );
       expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(123, {
-        type: 'COPY_TO_CLIPBOARD',
+        action: 'copy-to-clipboard',
         payload: { text: '[Test Page](https://example.com)' },
       });
       expect(result).toEqual({
@@ -776,7 +776,7 @@ describe('Tab Extension Actions', () => {
       await copyTabAsMarkdown(123);
 
       expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(123, {
-        type: 'COPY_TO_CLIPBOARD',
+        action: 'copy-to-clipboard',
         payload: { text: '[Test \\[Info\\] Page](https://example.com)' },
       });
     });
@@ -795,7 +795,7 @@ describe('Tab Extension Actions', () => {
       await copyTabAsMarkdown(123);
 
       expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(123, {
-        type: 'COPY_TO_CLIPBOARD',
+        action: 'copy-to-clipboard',
         payload: { text: '[Test\\\\Path\\\\File](https://example.com)' },
       });
     });
@@ -814,7 +814,7 @@ describe('Tab Extension Actions', () => {
       await copyTabAsMarkdown(123);
 
       expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(123, {
-        type: 'COPY_TO_CLIPBOARD',
+        action: 'copy-to-clipboard',
         payload: { text: '[Test New Line](https://example.com)' },
       });
     });
@@ -833,7 +833,7 @@ describe('Tab Extension Actions', () => {
       await copyTabAsMarkdown(123);
 
       expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(123, {
-        type: 'COPY_TO_CLIPBOARD',
+        action: 'copy-to-clipboard',
         payload: { text: '[Untitled](https://example.com)' },
       });
     });
@@ -852,7 +852,7 @@ describe('Tab Extension Actions', () => {
       await copyTabAsMarkdown(123);
 
       expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(123, {
-        type: 'COPY_TO_CLIPBOARD',
+        action: 'copy-to-clipboard',
         payload: { text: '[Untitled](https://example.com)' },
       });
     });
@@ -871,7 +871,7 @@ describe('Tab Extension Actions', () => {
       await copyTabAsMarkdown(123);
 
       expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(123, {
-        type: 'COPY_TO_CLIPBOARD',
+        action: 'copy-to-clipboard',
         payload: { text: '[Test Page](<https://example.com/test(param)>)' },
       });
     });
@@ -890,7 +890,7 @@ describe('Tab Extension Actions', () => {
       await copyTabAsMarkdown(123);
 
       expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(123, {
-        type: 'COPY_TO_CLIPBOARD',
+        action: 'copy-to-clipboard',
         payload: { text: '[Test Page](<https://example.com/test)>)' },
       });
     });
@@ -909,7 +909,7 @@ describe('Tab Extension Actions', () => {
       await copyTabAsMarkdown(123);
 
       expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(123, {
-        type: 'COPY_TO_CLIPBOARD',
+        action: 'copy-to-clipboard',
         payload: { text: '[Test Page](https://example.com/test%20space)' },
       });
     });
@@ -928,7 +928,7 @@ describe('Tab Extension Actions', () => {
       await copyTabAsMarkdown(123);
 
       expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(123, {
-        type: 'COPY_TO_CLIPBOARD',
+        action: 'copy-to-clipboard',
         payload: {
           text: '[Test \\[Info\\] Multi\\\\Line](<https://example.com/test(param)%20space>)',
         },

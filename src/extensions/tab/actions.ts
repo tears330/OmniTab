@@ -549,7 +549,7 @@ export async function copyTabAsMarkdown(
       try {
         // Send message to content script to handle clipboard operation
         await chrome.tabs.sendMessage(tabId, {
-          type: 'COPY_TO_CLIPBOARD',
+          action: 'copy-to-clipboard',
           payload: { text: markdownText },
         });
 

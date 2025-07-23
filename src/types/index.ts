@@ -62,6 +62,11 @@ export interface ToggleOmniTabMessage {
   action: 'toggle-omnitab';
 }
 
+export interface CopyToClipboardMessage {
+  action: 'copy-to-clipboard';
+  payload: { text: string };
+}
+
 export interface SuccessResponse {
   success: boolean;
 }
@@ -72,7 +77,7 @@ export type BackgroundMessage =
   | OpenUrlMessage
   | CloseTabMessage;
 
-export type ContentMessage = ToggleOmniTabMessage;
+export type ContentMessage = ToggleOmniTabMessage | CopyToClipboardMessage;
 
 export type MessageResponse = SearchTabsResponse | SuccessResponse;
 
