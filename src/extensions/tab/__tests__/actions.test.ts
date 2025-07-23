@@ -5,6 +5,8 @@ import {
   closeOtherTabs,
   closeTab,
   closeTabGroup,
+  copyCurrentTabAsMarkdown,
+  copyTabAsMarkdown,
   getCurrentActiveTab,
   groupTabsByDomain,
   muteTab,
@@ -31,6 +33,9 @@ const mockChrome = {
   },
   bookmarks: {
     create: jest.fn(),
+  },
+  scripting: {
+    executeScript: jest.fn(),
   },
   runtime: {
     lastError: null,
@@ -723,6 +728,324 @@ describe('Tab Extension Actions', () => {
       expect(result).toEqual({
         success: false,
         error: 'Tab not found',
+      });
+    });
+  });
+
+  describe('copyTabAsMarkdown', () => {
+    beforeEach(() => {
+      mockChrome.scripting.executeScript.mockResolvedValue([
+        { result: { success: true } },
+      ]);
+    });
+
+    it('should copy basic tab as markdown', async () => {
+      const mockTab = {
+        id: 123,
+        title: 'Test Page',
+        url: 'https://example.com',
+      };
+
+      mockChrome.tabs.get.mockImplementation((_tabId, callback) => {
+        callback(mockTab);
+      });
+
+      const result = await copyTabAsMarkdown(123);
+
+      expect(mockChrome.tabs.get).toHaveBeenCalledWith(
+        123,
+        expect.any(Function)
+      );
+      expect(mockChrome.scripting.executeScript).toHaveBeenCalledWith({
+        target: { tabId: 123 },
+        func: expect.any(Function),
+        args: ['[Test Page](https://example.com)'],
+      });
+      expect(result).toEqual({
+        success: true,
+        data: { message: TAB_MESSAGES.MARKDOWN_COPIED },
+      });
+    });
+
+    it('should handle title with square brackets', async () => {
+      const mockTab = {
+        id: 123,
+        title: 'Test [Info] Page',
+        url: 'https://example.com',
+      };
+
+      mockChrome.tabs.get.mockImplementation((_tabId, callback) => {
+        callback(mockTab);
+      });
+
+      await copyTabAsMarkdown(123);
+
+      expect(mockChrome.scripting.executeScript).toHaveBeenCalledWith({
+        target: { tabId: 123 },
+        func: expect.any(Function),
+        args: ['[Test \\[Info\\] Page](https://example.com)'],
+      });
+    });
+
+    it('should handle title with backslashes', async () => {
+      const mockTab = {
+        id: 123,
+        title: 'Test\\Path\\File',
+        url: 'https://example.com',
+      };
+
+      mockChrome.tabs.get.mockImplementation((_tabId, callback) => {
+        callback(mockTab);
+      });
+
+      await copyTabAsMarkdown(123);
+
+      expect(mockChrome.scripting.executeScript).toHaveBeenCalledWith({
+        target: { tabId: 123 },
+        func: expect.any(Function),
+        args: ['[Test\\\\Path\\\\File](https://example.com)'],
+      });
+    });
+
+    it('should handle title with newlines and tabs', async () => {
+      const mockTab = {
+        id: 123,
+        title: 'Test\nNew\tLine',
+        url: 'https://example.com',
+      };
+
+      mockChrome.tabs.get.mockImplementation((_tabId, callback) => {
+        callback(mockTab);
+      });
+
+      await copyTabAsMarkdown(123);
+
+      expect(mockChrome.scripting.executeScript).toHaveBeenCalledWith({
+        target: { tabId: 123 },
+        func: expect.any(Function),
+        args: ['[Test New Line](https://example.com)'],
+      });
+    });
+
+    it('should handle empty or null title', async () => {
+      const mockTab = {
+        id: 123,
+        title: null,
+        url: 'https://example.com',
+      };
+
+      mockChrome.tabs.get.mockImplementation((_tabId, callback) => {
+        callback(mockTab);
+      });
+
+      await copyTabAsMarkdown(123);
+
+      expect(mockChrome.scripting.executeScript).toHaveBeenCalledWith({
+        target: { tabId: 123 },
+        func: expect.any(Function),
+        args: ['[Untitled](https://example.com)'],
+      });
+    });
+
+    it('should use Untitled fallback for empty string title', async () => {
+      const mockTab = {
+        id: 123,
+        title: '',
+        url: 'https://example.com',
+      };
+
+      mockChrome.tabs.get.mockImplementation((_tabId, callback) => {
+        callback(mockTab);
+      });
+
+      await copyTabAsMarkdown(123);
+
+      expect(mockChrome.scripting.executeScript).toHaveBeenCalledWith({
+        target: { tabId: 123 },
+        func: expect.any(Function),
+        args: ['[Untitled](https://example.com)'],
+      });
+    });
+
+    it('should handle URL with parentheses', async () => {
+      const mockTab = {
+        id: 123,
+        title: 'Test Page',
+        url: 'https://example.com/test(param)',
+      };
+
+      mockChrome.tabs.get.mockImplementation((_tabId, callback) => {
+        callback(mockTab);
+      });
+
+      await copyTabAsMarkdown(123);
+
+      expect(mockChrome.scripting.executeScript).toHaveBeenCalledWith({
+        target: { tabId: 123 },
+        func: expect.any(Function),
+        args: ['[Test Page](<https://example.com/test(param)>)'],
+      });
+    });
+
+    it('should handle URL with unmatched parentheses', async () => {
+      const mockTab = {
+        id: 123,
+        title: 'Test Page',
+        url: 'https://example.com/test)',
+      };
+
+      mockChrome.tabs.get.mockImplementation((_tabId, callback) => {
+        callback(mockTab);
+      });
+
+      await copyTabAsMarkdown(123);
+
+      expect(mockChrome.scripting.executeScript).toHaveBeenCalledWith({
+        target: { tabId: 123 },
+        func: expect.any(Function),
+        args: ['[Test Page](<https://example.com/test)>)'],
+      });
+    });
+
+    it('should handle URL with spaces', async () => {
+      const mockTab = {
+        id: 123,
+        title: 'Test Page',
+        url: 'https://example.com/test space',
+      };
+
+      mockChrome.tabs.get.mockImplementation((_tabId, callback) => {
+        callback(mockTab);
+      });
+
+      await copyTabAsMarkdown(123);
+
+      expect(mockChrome.scripting.executeScript).toHaveBeenCalledWith({
+        target: { tabId: 123 },
+        func: expect.any(Function),
+        args: ['[Test Page](https://example.com/test%20space)'],
+      });
+    });
+
+    it('should handle complex edge case with both title and URL issues', async () => {
+      const mockTab = {
+        id: 123,
+        title: 'Test [Info]\nMulti\\Line',
+        url: 'https://example.com/test(param) space',
+      };
+
+      mockChrome.tabs.get.mockImplementation((_tabId, callback) => {
+        callback(mockTab);
+      });
+
+      await copyTabAsMarkdown(123);
+
+      expect(mockChrome.scripting.executeScript).toHaveBeenCalledWith({
+        target: { tabId: 123 },
+        func: expect.any(Function),
+        args: [
+          '[Test \\[Info\\] Multi\\\\Line](<https://example.com/test(param)%20space>)',
+        ],
+      });
+    });
+
+    it('should handle tab not found', async () => {
+      mockChrome.tabs.get.mockImplementation((_tabId, callback) => {
+        (mockChrome.runtime as any).lastError = { message: 'Tab not found' };
+        callback(null);
+      });
+
+      const result = await copyTabAsMarkdown(123);
+
+      expect(result).toEqual({
+        success: false,
+        error: 'Tab not found',
+      });
+    });
+
+    it('should handle tab with missing url', async () => {
+      const mockTab = {
+        id: 123,
+        title: 'Test Page',
+        url: '',
+      };
+
+      mockChrome.tabs.get.mockImplementation((_tabId, callback) => {
+        callback(mockTab);
+      });
+
+      const result = await copyTabAsMarkdown(123);
+
+      expect(result).toEqual({
+        success: false,
+        error: TAB_MESSAGES.MARKDOWN_COPY_FAILED,
+      });
+    });
+
+    it('should handle scripting API failure', async () => {
+      const mockTab = {
+        id: 123,
+        title: 'Test Page',
+        url: 'https://example.com',
+      };
+
+      mockChrome.tabs.get.mockImplementation((_tabId, callback) => {
+        callback(mockTab);
+      });
+
+      mockChrome.scripting.executeScript.mockRejectedValue(
+        new Error('Script execution failed')
+      );
+
+      const result = await copyTabAsMarkdown(123);
+
+      expect(result).toEqual({
+        success: false,
+        error: TAB_MESSAGES.MARKDOWN_COPY_FAILED,
+      });
+    });
+  });
+
+  describe('copyCurrentTabAsMarkdown', () => {
+    it('should copy current active tab as markdown', async () => {
+      const mockTab = {
+        id: 123,
+        title: 'Current Tab',
+        url: 'https://current.com',
+        active: true,
+      };
+
+      mockChrome.tabs.query.mockResolvedValue([mockTab]);
+
+      mockChrome.tabs.get.mockImplementation((_tabId, callback) => {
+        callback(mockTab);
+      });
+
+      mockChrome.scripting.executeScript.mockResolvedValue([
+        { result: { success: true } },
+      ]);
+
+      const result = await copyCurrentTabAsMarkdown();
+
+      expect(mockChrome.tabs.query).toHaveBeenCalledWith({
+        active: true,
+        currentWindow: true,
+      });
+
+      expect(result).toEqual({
+        success: true,
+        data: { message: TAB_MESSAGES.MARKDOWN_COPIED },
+      });
+    });
+
+    it('should handle no active tab found', async () => {
+      mockChrome.tabs.query.mockResolvedValue([]);
+
+      const result = await copyCurrentTabAsMarkdown();
+
+      expect(result).toEqual({
+        success: false,
+        error: 'No active tab found',
       });
     });
   });
