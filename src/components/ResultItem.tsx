@@ -59,9 +59,17 @@ export default function ResultItem({
         return 'Bookmark';
       case 'command':
         return 'Command';
+      case 'tip':
+        return 'Tip';
       default:
         return type.charAt(0).toUpperCase() + type.slice(1);
     }
+  };
+
+  // Check if the icon is an emoji (single emoji character or emoji with variant selector)
+  const isEmoji = (str: string): boolean => {
+    const emojiRegex = /^(\p{Emoji_Presentation}|\p{Emoji}\uFE0F)$/u;
+    return emojiRegex.test(str);
   };
 
   return (
@@ -80,15 +88,21 @@ export default function ResultItem({
       {/* Icon */}
       <div className='flex-shrink-0'>
         <div className='flex h-5 w-5 items-center justify-center overflow-hidden rounded-md'>
-          {result.icon ? (
+          {!result.icon && (
+            <div className='h-full w-full rounded bg-gray-300 dark:bg-gray-600' />
+          )}
+          {result.icon && isEmoji(result.icon) && (
+            <span className='text-lg font-bold leading-none'>
+              {result.icon}
+            </span>
+          )}
+          {result.icon && !isEmoji(result.icon) && (
             <img
               src={result.icon}
               alt=''
               className='h-full w-full object-cover'
               onError={handleFaviconError}
             />
-          ) : (
-            <div className='h-full w-full rounded bg-gray-300 dark:bg-gray-600' />
           )}
         </div>
       </div>

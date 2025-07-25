@@ -11,7 +11,8 @@ export interface SearchBroker {
   sendSearchRequest(
     extensionId: string,
     commandId: string,
-    query: string
+    query: string,
+    withPrefix?: boolean
   ): Promise<{
     success: boolean;
     data?: SearchResult[];

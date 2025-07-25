@@ -12,10 +12,10 @@ import { BookmarkResultType } from '@/extensions/bookmark/constants';
 import { SearchResultType } from '@/extensions/core/constants';
 import { commandToSearchResult } from '@/extensions/core/search';
 import { HistoryResultType } from '@/extensions/history/constants';
+import { OnboardingResultType } from '@/extensions/onboarding/constants';
 import { TabResultType } from '@/extensions/tab/constants';
 import { TopSitesResultType } from '@/extensions/topsites/constants';
 import {
-  createEmptyResult,
   createErrorResult,
   createSuccessResult,
   parseCommandId,
@@ -56,28 +56,44 @@ export async function searchAllExtensions(
   // Remove duplicate results by ID using es-toolkit
   const uniqueResults = uniqBy(flatResults, (result) => result.id);
 
-  // If no query, return results as-is (for empty state or browsing)
-  if (!query.trim()) {
-    return uniqueResults;
-  }
-
   // Type priority mapping (lower number = higher priority)
   const getTypePriority = (type: string): number => {
     switch (type.toLowerCase()) {
+      case OnboardingResultType.TIP:
+        return 1; // Tips have highest priority
       case TabResultType.TAB:
-        return 1; // Highest priority
-      case HistoryResultType.HISTORY:
         return 2;
-      case BookmarkResultType.BOOKMARK:
+      case HistoryResultType.HISTORY:
         return 3;
-      case SearchResultType.COMMAND:
-        return 4; // Lowest priority
+      case BookmarkResultType.BOOKMARK:
+        return 4;
       case TopSitesResultType.TOP_SITE:
-        return 5; // TopSites priority
+        return 5;
+      case SearchResultType.COMMAND:
+        return 6; // Commands have lower priority
       default:
-        return 6; // Unknown types get lowest priority
+        return 7; // Unknown types get lowest priority
     }
   };
+
+  // Check if a result is onboarding-related (tip type)
+  const isOnboardingResult = (result: SearchResult): boolean =>
+    result.type === OnboardingResultType.TIP;
+
+  // If no query, return results sort by priority (for empty state or browsing)
+  if (!query.trim()) {
+    return uniqueResults.sort((a, b) => {
+      // Onboarding results always come first
+      const aIsOnboarding = isOnboardingResult(a);
+      const bIsOnboarding = isOnboardingResult(b);
+
+      if (aIsOnboarding && !bIsOnboarding) return -1;
+      if (!aIsOnboarding && bIsOnboarding) return 1;
+
+      // Otherwise, sort by type priority
+      return getTypePriority(a.type) - getTypePriority(b.type);
+    });
+  }
 
   // Configure Fuse.js for fuzzy search optimization
   const fuseOptions: IFuseOptions<SearchResult> = {
@@ -97,8 +113,16 @@ export async function searchAllExtensions(
   const fuse = new Fuse(uniqueResults, fuseOptions);
   const fuseResults = fuse.search(query);
 
-  // Sort results by type priority first, then by Fuse score
+  // Sort results by onboarding priority first, then type priority, then by Fuse score
   const sortedResults = fuseResults.sort((a, b) => {
+    // Onboarding results always come first
+    const aIsOnboarding = isOnboardingResult(a.item);
+    const bIsOnboarding = isOnboardingResult(b.item);
+
+    if (aIsOnboarding && !bIsOnboarding) return -1;
+    if (!aIsOnboarding && bIsOnboarding) return 1;
+
+    // If both or neither are onboarding, sort by type priority
     const typePriorityA = getTypePriority(a.item.type);
     const typePriorityB = getTypePriority(b.item.type);
 
@@ -127,7 +151,8 @@ export async function searchExtension(
   const response = await broker.sendSearchRequest(
     extensionId,
     commandId,
-    searchTerm
+    searchTerm,
+    true // Use prefix search for better matching
   );
   if (response.success && response.data) {
     return response.data;
@@ -142,11 +167,6 @@ export async function performSearch(
   options: SearchOptions
 ): Promise<SearchResults> {
   const { query, availableCommands, broker } = options;
-
-  // Empty query - return empty results (caller should handle default state)
-  if (!query.trim()) {
-    return createEmptyResult();
-  }
 
   // Parse command from query with support for non-space aliases
   const { alias, searchTerm } = parseCommandWithNonSpace(

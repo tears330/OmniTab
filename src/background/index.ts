@@ -5,6 +5,7 @@ import {
   BookmarkExtension,
   CoreExtension,
   HistoryExtension,
+  OnboardingExtension,
   TabExtension,
   TopSitesExtension,
 } from '../extensions';
@@ -17,6 +18,9 @@ async function initializeExtensions() {
   try {
     // Register core extension first
     await registry.registerExtension(new CoreExtension());
+
+    // Register onboarding extension (high priority)
+    await registry.registerExtension(new OnboardingExtension());
 
     // Register feature extensions
     await registry.registerExtension(new TabExtension());
@@ -40,6 +44,16 @@ async function initialize() {
 }
 
 initialize();
+
+// Listen for extension installation
+chrome.runtime.onInstalled.addListener((details) => {
+  if (details.reason === 'install') {
+    // Open onboarding page on first install
+    chrome.tabs.create({
+      url: chrome.runtime.getURL('src/onboarding/index.html'),
+    });
+  }
+});
 
 // Listen for keyboard command
 chrome.commands.onCommand.addListener((command) => {

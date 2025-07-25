@@ -46,9 +46,10 @@ export class ContentMessageBroker {
   async sendSearchRequest(
     extensionId: string,
     commandId: string,
-    query: string
+    query: string,
+    withPrefix = false
   ): Promise<SearchResponse> {
-    const payload: SearchPayload = { query };
+    const payload: SearchPayload = { query, withPrefix };
     return this.sendMessage({
       extensionId,
       commandId,

@@ -120,13 +120,15 @@ export async function safeSearchRequest(
   broker: SearchBroker,
   extensionId: string,
   commandId: string,
-  query: string
+  query: string,
+  withPrefix?: boolean
 ): Promise<SearchResult[]> {
   try {
     const response = await broker.sendSearchRequest(
       extensionId,
       commandId,
-      query
+      query,
+      withPrefix
     );
     return response.success && response.data ? response.data : [];
   } catch {
