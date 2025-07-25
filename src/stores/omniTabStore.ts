@@ -1,5 +1,10 @@
 /* eslint-disable import/prefer-default-export */
-import type { Command, OmniTabState, SearchResult } from '@/types/extension';
+import type {
+  Command,
+  FrontendAction,
+  OmniTabState,
+  SearchResult,
+} from '@/types/extension';
 import type { Theme } from '@/types/settings';
 import { clamp, debounce, DebouncedFunction } from 'es-toolkit';
 import { create } from 'zustand';
@@ -9,16 +14,17 @@ import { performSearch as performSearchService } from '@/services/searchService'
 import { settingsBroker } from '@/services/settingsBroker';
 import createStoreLogger from '@/utils/storeLogger';
 
-import {
-  CORE_EXTENSION_ID,
-  CoreCommandId,
-  TAB_EXTENSION_ID,
-  TabCommandId,
-} from '../extensions';
+import { CORE_EXTENSION_ID, CoreCommandId } from '../extensions';
 
 interface OmniTabStore extends OmniTabState {
   // Theme
   theme: Theme;
+
+  // Learning Mode State
+  isLearningMode: boolean;
+  showWelcomeAnimation: boolean;
+  hasShownWelcomeThisSession: boolean;
+  showGraduateCard: boolean;
 
   // Actions Menu State
   isActionsMenuOpen: boolean;
@@ -33,6 +39,11 @@ interface OmniTabStore extends OmniTabState {
   setError: (error: string | undefined) => void;
   setSelectedIndex: (index: number) => void;
   setTheme: (theme: Theme) => void;
+  setWelcomeAnimation: (show: boolean) => void;
+  markWelcomeShownThisSession: () => Promise<void>;
+  resetWelcomeAnimation: () => Promise<void>;
+  setGraduateCard: (show: boolean) => void;
+  closeOnboarding: () => Promise<void>;
   setActiveExtension: (payload?: {
     extensionId: string;
     commandId: string;
@@ -52,7 +63,7 @@ interface OmniTabStore extends OmniTabState {
   executeAction: (resultId: string, actionId: string) => Promise<void>;
   selectCommand: (commandId: string) => void;
   loadCommands: () => Promise<void>;
-  loadInitialResults: () => Promise<void>;
+  loadLearningResults: () => Promise<void>;
 }
 
 const initialState: OmniTabState = {
@@ -71,39 +82,68 @@ const initialState: OmniTabState = {
 // Redux DevTools Extension needs special handling for content scripts
 const isDevMode = process.env.NODE_ENV === 'development';
 
+// Detect if we're on the onboarding page
+const isOnboardingPage = () => {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.location.pathname.includes('/onboarding/') ||
+    window.location.href.includes('onboarding/index.html')
+  );
+};
+
+// Check if welcome animation should be shown (async)
+const shouldShowWelcomeAnimation = async (): Promise<boolean> => {
+  if (!isOnboardingPage()) return false;
+  if (typeof window === 'undefined') return false;
+  if (typeof chrome === 'undefined' || !chrome.storage) return true;
+
+  try {
+    const result = await chrome.storage.local.get([
+      'omnitab_welcome_animation_shown',
+    ]);
+    return !result.omnitab_welcome_animation_shown; // Show if not previously shown
+  } catch {
+    return true; // Default to showing if chrome storage fails
+  }
+};
+
 // Create store with conditional devtools
 export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
   ...initialState,
   theme: 'system',
+  isLearningMode: isOnboardingPage(),
+  showWelcomeAnimation: false, // Will be set async after creation
+  hasShownWelcomeThisSession: false,
+  showGraduateCard: false,
   isActionsMenuOpen: false,
   actionsMenuSelectedIndex: 0,
 
   // Basic state actions
   open: () => {
+    const state = get();
     set(
       {
         isOpen: true,
         query: '',
         selectedIndex: 0,
-        results: [],
-        loading: true,
+        loading: false,
+        // If no results are cached, show empty initially
+        results: state.results.length > 0 ? state.results : [],
+        // Preserve welcome animation state
+        // showWelcomeAnimation: state.showWelcomeAnimation, // Not needed as we're not resetting it
       },
       false
     );
-    // Load initial results when opened
-    const store = get();
-    if (store.loading && !store.query) {
-      store.loadInitialResults();
-    }
   },
 
-  close: () =>
+  close: () => {
+    const { performSearch } = get();
     set(
       {
         isOpen: false,
         query: '',
         selectedIndex: 0,
-        results: [],
+        // Keep results cached instead of clearing them
         error: undefined,
         activeExtension: undefined,
         activeCommand: undefined,
@@ -111,7 +151,12 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
         actionsMenuSelectedIndex: 0,
       },
       false
-    ),
+    );
+    // Load fresh results in background for next open at next loop
+    setTimeout(() => {
+      performSearch('');
+    }, 0);
+  },
 
   setQuery: (query: string) =>
     set(
@@ -156,6 +201,93 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
   },
 
   setTheme: (theme: Theme) => set({ theme }, false),
+
+  setWelcomeAnimation: (show: boolean) =>
+    set({ showWelcomeAnimation: show }, false),
+
+  markWelcomeShownThisSession: async () => {
+    set(
+      { hasShownWelcomeThisSession: true, showWelcomeAnimation: false },
+      false
+    );
+    // Update Chrome storage to prevent showing welcome animation again
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage) {
+        await chrome.storage.local.set({
+          omnitab_welcome_animation_shown: true,
+        });
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  },
+
+  resetWelcomeAnimation: async () => {
+    // Clear Chrome storage flag first
+    try {
+      if (typeof chrome !== 'undefined' && chrome.storage) {
+        await chrome.storage.local.remove(['omnitab_welcome_animation_shown']);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    // Update state based on current page and cleared storage
+    const shouldShow = await shouldShowWelcomeAnimation();
+    set(
+      { hasShownWelcomeThisSession: false, showWelcomeAnimation: shouldShow },
+      false
+    );
+  },
+
+  setGraduateCard: (show: boolean) => set({ showGraduateCard: show }, false),
+
+  closeOnboarding: async () => {
+    try {
+      // Mark onboarding as completed
+      await chrome.storage.local.set({ onboardingCompleted: true });
+
+      // Close the current tab (onboarding page)
+      const tabs = await chrome.tabs.query({
+        active: true,
+        currentWindow: true,
+      });
+      if (tabs[0]?.id) {
+        await chrome.tabs.remove(tabs[0].id);
+      }
+
+      // Exit learning mode and close overlay
+      set(
+        {
+          isLearningMode: false,
+          showGraduateCard: false,
+          isOpen: false,
+          query: '',
+          selectedIndex: 0,
+          results: [],
+          error: undefined,
+          activeExtension: undefined,
+          activeCommand: undefined,
+          isActionsMenuOpen: false,
+          actionsMenuSelectedIndex: 0,
+        },
+        false
+      );
+
+      // Reload commands for regular mode
+      get().loadCommands();
+    } catch (error) {
+      set(
+        {
+          error:
+            error instanceof Error
+              ? error.message
+              : 'Failed to close onboarding',
+        },
+        false
+      );
+    }
+  },
 
   setActiveExtension: (payload?: { extensionId: string; commandId: string }) =>
     set(
@@ -248,33 +380,70 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
 
       if (response.success && response.data) {
         const { commands } = response.data as { commands: Command[] };
-        set({ availableCommands: commands }, false);
+        const { isLearningMode } = get();
+
+        // Filter commands based on learning mode on frontend
+        const filteredCommands = commands.filter((command) => {
+          const isOnboardingCommand = command.id.startsWith('onboarding.');
+          // In regular mode, exclude onboarding commands
+          // In learning mode, show all commands (tips will be filtered by query in loadInitialResults)
+          return isLearningMode ? true : !isOnboardingCommand;
+        });
+        console.log(filteredCommands);
+
+        set({ availableCommands: filteredCommands }, false);
       }
     } catch (error) {
       // Failed to load commands
     }
   },
 
-  loadInitialResults: async () => {
+  loadLearningResults: async () => {
     try {
       const broker = getContentBroker();
       const response = await broker.sendSearchRequest(
-        TAB_EXTENSION_ID,
-        TabCommandId.SEARCH,
+        'onboarding',
+        'onboarding.tips',
         ''
       );
 
       if (response.success && response.data) {
-        const { data } = response;
-        set({ results: data, loading: false, error: undefined }, false);
+        // If no tips remaining, show graduation card
+        if (response.data.length === 0) {
+          set(
+            {
+              showGraduateCard: true,
+              results: [],
+              loading: false,
+              error: undefined,
+            },
+            false
+          );
+        } else {
+          set(
+            {
+              showGraduateCard: false,
+              results: response.data,
+              loading: false,
+              error: undefined,
+            },
+            false
+          );
+        }
       }
     } catch (error) {
-      set({ loading: false }, false);
+      set(
+        {
+          error: 'Failed to load learning tips',
+          loading: false,
+        },
+        false
+      );
     }
   },
 
   performSearch: debounce(async (query: string) => {
-    const { availableCommands, loadInitialResults } = get();
+    const { isLearningMode, availableCommands } = get();
 
     set(
       {
@@ -286,9 +455,9 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
     );
 
     try {
-      if (!query.trim()) {
-        set({ loading: true }, false);
-        await loadInitialResults();
+      if (!query.trim() && isLearningMode) {
+        // If query is empty in learning mode, load learning results
+        await get().loadLearningResults();
         return;
       }
 
@@ -411,6 +580,22 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
       );
 
       if (response.success) {
+        // Check if the response contains a frontend action
+        if (
+          response.data &&
+          typeof response.data === 'object' &&
+          'action' in response.data
+        ) {
+          const frontendAction = response.data as FrontendAction;
+
+          if (frontendAction.action === 'UPDATE_QUERY') {
+            // Update the query - this will trigger automatic search due to store reactivity
+            set({ query: frontendAction.query }, false);
+            return;
+          }
+        }
+
+        // Default behavior: close the overlay
         set(
           {
             isOpen: false,
@@ -450,8 +635,20 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
   },
 }));
 
-// Initialize store - load commands and theme on creation
+// Initialize store - load commands, results and theme on creation
+// Learning mode is now determined by current page at creation time
 useOmniTabStore.getState().loadCommands();
+useOmniTabStore.getState().performSearch('');
+
+// Initialize welcome animation state async
+shouldShowWelcomeAnimation()
+  .then((shouldShow) => {
+    useOmniTabStore.getState().setWelcomeAnimation(shouldShow);
+  })
+  .catch(() => {
+    // Default to not showing on error
+    useOmniTabStore.getState().setWelcomeAnimation(false);
+  });
 
 // Load theme from settings
 settingsBroker
@@ -477,6 +674,8 @@ if (isDevMode && typeof window !== 'undefined') {
   console.info('[OmniTab] Store debugging enabled. Access via:', {
     'View state': 'window.omniTabStore.getState()',
     'Open OmniTab': 'window.omniTabStore.getState().open()',
+    'Reset welcome animation':
+      'window.omniTabStore.getState().resetWelcomeAnimation()',
     Subscribe: 'window.omniTabStore.subscribe(console.log)',
   });
 }

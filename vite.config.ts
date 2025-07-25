@@ -27,6 +27,9 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
+      input: {
+        onboarding: resolve(__dirname, 'src/onboarding/index.html'),
+      },
       output: {
         assetFileNames: (assetInfo) => {
           if (

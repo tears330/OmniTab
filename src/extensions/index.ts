@@ -17,3 +17,6 @@ export * from './bookmark';
 
 // TopSites Extension - Most visited sites search and management
 export * from './topsites';
+
+// Onboarding Extension - Interactive tutorial for learning OmniTab
+export * from './onboarding';

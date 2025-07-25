@@ -69,6 +69,7 @@ export interface ExtensionMessage<T = unknown> {
 
 export interface SearchPayload {
   query: string;
+  withPrefix?: boolean; // Whether to use prefix search
 }
 
 export interface ActionPayload {
@@ -82,6 +83,14 @@ export interface ExtensionResponse<T = unknown> {
   data?: T;
   error?: string;
 }
+
+// Frontend action types that extensions can return
+export interface QueryUpdateAction {
+  action: 'UPDATE_QUERY';
+  query: string;
+}
+
+export type FrontendAction = QueryUpdateAction;
 
 export interface SearchResponse extends ExtensionResponse<SearchResult[]> {
   data?: SearchResult[];

@@ -167,18 +167,20 @@ describe('searchService', () => {
   });
 
   describe('performSearch', () => {
-    it('should return empty results for empty query', async () => {
+    it('should return all available results for empty query', async () => {
+      (mockBroker.sendSearchRequest as jest.Mock).mockResolvedValue({
+        success: true,
+        data: [],
+      });
+
       const result = await performSearch({
         query: '  ',
         availableCommands: mockCommands,
         broker: mockBroker,
       });
 
-      expect(result).toEqual({
-        results: [],
-        loading: false,
-      });
-      expect(mockBroker.sendSearchRequest).not.toHaveBeenCalled();
+      expect(result.loading).toBe(false);
+      expect(mockBroker.sendSearchRequest).toHaveBeenCalledTimes(3); // Called for each search command
     });
 
     it('should search all extensions when no alias is used', async () => {
