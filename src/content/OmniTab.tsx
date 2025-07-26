@@ -1,11 +1,11 @@
+/* eslint-disable jsx-a11y/no-static-element-interactions */
+/* eslint-disable jsx-a11y/click-events-have-key-events */
 import React, { useCallback, useEffect } from 'react';
 
 import EmptyState from '@/components/EmptyState';
-import GraduateCard from '@/components/GraduateCard';
 import ResultsList from '@/components/ResultsList';
 import SearchInput from '@/components/SearchInput';
 import StatusBar from '@/components/StatusBar';
-import WelcomeAnimation from '@/components/WelcomeAnimation';
 import useKeyboardNavigation from '@/hooks/useKeyboardNavigation';
 import { useOmniTabStore } from '@/stores/omniTabStore';
 
@@ -28,22 +28,12 @@ function OmniTab({ isOpen, onClose }: OmniTabProps) {
     return store.theme;
   }, [store.theme]);
 
-  // Focus input when opened (but not during welcome animation)
+  // Focus input when opened
   useEffect(() => {
-    if (isOpen && inputRef.current && !store.showWelcomeAnimation) {
+    if (isOpen && inputRef.current) {
       inputRef.current.focus();
     }
-  }, [isOpen, store.showWelcomeAnimation]);
-
-  // Handle welcome animation completion
-  const handleWelcomeComplete = useCallback(() => {
-    store.setWelcomeAnimation(false);
-    store.markWelcomeShownThisSession();
-    // Focus input after welcome animation
-    if (inputRef.current) {
-      inputRef.current.focus();
-    }
-  }, [store]);
+  }, [isOpen]);
 
   // Handle search query changes
   const handleSearchChange = useCallback(
@@ -93,6 +83,40 @@ function OmniTab({ isOpen, onClose }: OmniTabProps) {
 
   if (!isOpen) return null;
 
+  const OmniTabContent = (
+    <div className='relative overflow-visible rounded-xl bg-white/95 shadow-2xl ring-1 ring-gray-300/50 backdrop-blur-xl dark:bg-gray-900/95 dark:ring-white/10'>
+      <SearchInput
+        inputRef={inputRef}
+        value={store.query}
+        onChange={handleSearchChange}
+        onKeyDown={handleSearchInputKeyDown}
+      />
+
+      {store.results.length > 0 && (
+        <ResultsList
+          results={store.results}
+          selectedIndex={store.selectedIndex}
+          onSelectResult={handleSelectResult}
+          onActionResult={store.executeAction}
+        />
+      )}
+      {store.results.length === 0 && <EmptyState searchTerm={store.query} />}
+
+      <StatusBar
+        resultCount={store.results.length}
+        selectedIndex={store.selectedIndex}
+        selectedResult={store.results[store.selectedIndex]}
+        loading={store.loading}
+        activeCommand={store.activeCommand}
+        error={store.error}
+      />
+    </div>
+  );
+
+  if (store.isLearningMode) {
+    return OmniTabContent;
+  }
+
   return (
     <div
       data-omnitab
@@ -108,53 +132,7 @@ function OmniTab({ isOpen, onClose }: OmniTabProps) {
         onClick={(e) => e.stopPropagation()}
         role='presentation'
       >
-        <div className='relative overflow-visible rounded-xl bg-white/95 shadow-2xl ring-1 ring-gray-300/50 backdrop-blur-xl dark:bg-gray-900/95 dark:ring-white/10'>
-          {/* Welcome Animation Overlay */}
-          {store.isLearningMode && store.showWelcomeAnimation && (
-            <WelcomeAnimation onComplete={handleWelcomeComplete} />
-          )}
-
-          {process.env.NODE_ENV === 'development' && (
-            <div className='absolute right-2 top-2 z-30 rounded bg-black/50 p-1 text-xs text-white'>
-              Learning: {store.isLearningMode ? 'Yes' : 'No'} | Welcome:{' '}
-              {store.showWelcomeAnimation ? 'Yes' : 'No'} | Graduate:{' '}
-              {store.showGraduateCard ? 'Yes' : 'No'}
-            </div>
-          )}
-
-          <SearchInput
-            inputRef={inputRef}
-            value={store.query}
-            onChange={handleSearchChange}
-            onKeyDown={handleSearchInputKeyDown}
-          />
-
-          {store.showGraduateCard && (
-            <div className='p-4'>
-              <GraduateCard onCloseOnboarding={store.closeOnboarding} />
-            </div>
-          )}
-          {!store.showGraduateCard && store.results.length > 0 && (
-            <ResultsList
-              results={store.results}
-              selectedIndex={store.selectedIndex}
-              onSelectResult={handleSelectResult}
-              onActionResult={store.executeAction}
-            />
-          )}
-          {!store.showGraduateCard && store.results.length === 0 && (
-            <EmptyState searchTerm={store.query} />
-          )}
-
-          <StatusBar
-            resultCount={store.results.length}
-            selectedIndex={store.selectedIndex}
-            selectedResult={store.results[store.selectedIndex]}
-            loading={store.loading}
-            activeCommand={store.activeCommand}
-            error={store.error}
-          />
-        </div>
+        {OmniTabContent}
       </div>
     </div>
   );

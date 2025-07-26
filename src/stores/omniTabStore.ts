@@ -22,48 +22,37 @@ interface OmniTabStore extends OmniTabState {
 
   // Learning Mode State
   isLearningMode: boolean;
-  showWelcomeAnimation: boolean;
-  hasShownWelcomeThisSession: boolean;
-  showGraduateCard: boolean;
 
   // Actions Menu State
   isActionsMenuOpen: boolean;
   actionsMenuSelectedIndex: number;
 
-  // Actions
-  open: () => void;
-  close: () => void;
+  // Atomic State Actions
+  setIsOpen: (isOpen: boolean) => void;
   setQuery: (query: string) => void;
   setResults: (results: SearchResult[]) => void;
   setLoading: (loading: boolean) => void;
   setError: (error: string | undefined) => void;
   setSelectedIndex: (index: number) => void;
   setTheme: (theme: Theme) => void;
-  setWelcomeAnimation: (show: boolean) => void;
-  markWelcomeShownThisSession: () => Promise<void>;
-  resetWelcomeAnimation: () => Promise<void>;
-  setGraduateCard: (show: boolean) => void;
-  closeOnboarding: () => Promise<void>;
-  setActiveExtension: (payload?: {
-    extensionId: string;
-    commandId: string;
-  }) => void;
-  setCommands: (commands: Command[]) => void;
-  setInitialResults: (results: SearchResult[]) => void;
-  reset: () => void;
-
-  // Actions Menu Actions
-  openActionsMenu: () => void;
-  closeActionsMenu: () => void;
-  toggleActionsMenu: () => void;
+  setIsLearningMode: (enabled: boolean) => void;
+  setActiveExtension: ((extensionId?: string, commandId?: string) => void) &
+    ((payload?: { extensionId: string; commandId: string }) => void);
+  setAvailableCommands: (commands: Command[]) => void;
+  setActionsMenuOpen: (isOpen: boolean) => void;
   setActionsMenuSelectedIndex: (index: number) => void;
 
-  // Async actions
+  // Convenience Actions
+  open: () => void;
+  close: () => void;
+  toggleActionsMenu: () => void;
+  openActionsMenu: () => void;
+  closeActionsMenu: () => void;
+
+  // Async Actions (Side Effects)
   performSearch: DebouncedFunction<(query: string) => Promise<void>>;
   executeAction: (resultId: string, actionId: string) => Promise<void>;
-  selectCommand: (commandId: string) => void;
   loadCommands: () => Promise<void>;
-  loadLearningResults: () => Promise<void>;
 }
 
 const initialState: OmniTabState = {
@@ -79,7 +68,6 @@ const initialState: OmniTabState = {
 };
 
 // Configure devtools for Chrome extension environment
-// Redux DevTools Extension needs special handling for content scripts
 const isDevMode = process.env.NODE_ENV === 'development';
 
 // Detect if we're on the onboarding page
@@ -91,93 +79,26 @@ const isOnboardingPage = () => {
   );
 };
 
-// Check if welcome animation should be shown (async)
-const shouldShowWelcomeAnimation = async (): Promise<boolean> => {
-  if (!isOnboardingPage()) return false;
-  if (typeof window === 'undefined') return false;
-  if (typeof chrome === 'undefined' || !chrome.storage) return true;
-
-  try {
-    const result = await chrome.storage.local.get([
-      'omnitab_welcome_animation_shown',
-    ]);
-    return !result.omnitab_welcome_animation_shown; // Show if not previously shown
-  } catch {
-    return true; // Default to showing if chrome storage fails
-  }
-};
-
-// Create store with conditional devtools
+// Create store with atomic actions
 export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
   ...initialState,
   theme: 'system',
   isLearningMode: isOnboardingPage(),
-  showWelcomeAnimation: false, // Will be set async after creation
-  hasShownWelcomeThisSession: false,
-  showGraduateCard: false,
   isActionsMenuOpen: false,
   actionsMenuSelectedIndex: 0,
 
-  // Basic state actions
-  open: () => {
-    const state = get();
-    set(
-      {
-        isOpen: true,
-        query: '',
-        selectedIndex: 0,
-        loading: false,
-        // If no results are cached, show empty initially
-        results: state.results.length > 0 ? state.results : [],
-        // Preserve welcome animation state
-        // showWelcomeAnimation: state.showWelcomeAnimation, // Not needed as we're not resetting it
-      },
-      false
-    );
-  },
+  // Atomic State Actions
+  setIsOpen: (isOpen: boolean) => set({ isOpen }, false),
 
-  close: () => {
-    const { performSearch } = get();
-    set(
-      {
-        isOpen: false,
-        query: '',
-        selectedIndex: 0,
-        // Keep results cached instead of clearing them
-        error: undefined,
-        activeExtension: undefined,
-        activeCommand: undefined,
-        isActionsMenuOpen: false,
-        actionsMenuSelectedIndex: 0,
-      },
-      false
-    );
-    // Load fresh results in background for next open at next loop
-    setTimeout(() => {
-      performSearch('');
-    }, 0);
-  },
-
-  setQuery: (query: string) =>
-    set(
-      {
-        query,
-        selectedIndex: 0,
-        isActionsMenuOpen: false,
-        actionsMenuSelectedIndex: 0,
-      },
-      false
-    ),
+  setQuery: (query: string) => set({ query }, false),
 
   setResults: (results: SearchResult[]) =>
     set(
       {
         results,
-        selectedIndex: 0,
         loading: false,
         error: undefined,
-        isActionsMenuOpen: false,
-        actionsMenuSelectedIndex: 0,
+        selectedIndex: 0,
       },
       false
     ),
@@ -190,141 +111,101 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
   setSelectedIndex: (index: number) => {
     const state = get();
     const clampedIndex = clamp(index, 0, Math.max(0, state.results.length - 1));
-    set(
-      {
-        selectedIndex: clampedIndex,
-        isActionsMenuOpen: false,
-        actionsMenuSelectedIndex: 0,
-      },
-      false
-    );
+    set({ selectedIndex: clampedIndex }, false);
   },
 
   setTheme: (theme: Theme) => set({ theme }, false),
 
-  setWelcomeAnimation: (show: boolean) =>
-    set({ showWelcomeAnimation: show }, false),
+  setIsLearningMode: (enabled: boolean) =>
+    set({ isLearningMode: enabled }, false),
 
-  markWelcomeShownThisSession: async () => {
-    set(
-      { hasShownWelcomeThisSession: true, showWelcomeAnimation: false },
-      false
-    );
-    // Update Chrome storage to prevent showing welcome animation again
-    try {
-      if (typeof chrome !== 'undefined' && chrome.storage) {
-        await chrome.storage.local.set({
-          omnitab_welcome_animation_shown: true,
-        });
-      }
-    } catch {
-      // Ignore storage errors
-    }
-  },
-
-  resetWelcomeAnimation: async () => {
-    // Clear Chrome storage flag first
-    try {
-      if (typeof chrome !== 'undefined' && chrome.storage) {
-        await chrome.storage.local.remove(['omnitab_welcome_animation_shown']);
-      }
-    } catch {
-      // Ignore storage errors
-    }
-
-    // Update state based on current page and cleared storage
-    const shouldShow = await shouldShowWelcomeAnimation();
-    set(
-      { hasShownWelcomeThisSession: false, showWelcomeAnimation: shouldShow },
-      false
-    );
-  },
-
-  setGraduateCard: (show: boolean) => set({ showGraduateCard: show }, false),
-
-  closeOnboarding: async () => {
-    try {
-      // Mark onboarding as completed
-      await chrome.storage.local.set({ onboardingCompleted: true });
-
-      // Close the current tab (onboarding page)
-      const tabs = await chrome.tabs.query({
-        active: true,
-        currentWindow: true,
-      });
-      if (tabs[0]?.id) {
-        await chrome.tabs.remove(tabs[0].id);
-      }
-
-      // Exit learning mode and close overlay
+  setActiveExtension: (
+    extensionIdOrPayload?: string | { extensionId: string; commandId: string },
+    commandId?: string
+  ) => {
+    if (
+      typeof extensionIdOrPayload === 'object' &&
+      extensionIdOrPayload !== null
+    ) {
+      // Legacy object format
       set(
         {
-          isLearningMode: false,
-          showGraduateCard: false,
-          isOpen: false,
-          query: '',
-          selectedIndex: 0,
-          results: [],
-          error: undefined,
-          activeExtension: undefined,
-          activeCommand: undefined,
-          isActionsMenuOpen: false,
-          actionsMenuSelectedIndex: 0,
+          activeExtension: extensionIdOrPayload.extensionId,
+          activeCommand: extensionIdOrPayload.commandId,
         },
         false
       );
-
-      // Reload commands for regular mode
-      get().loadCommands();
-    } catch (error) {
+    } else {
+      // New format
       set(
-        {
-          error:
-            error instanceof Error
-              ? error.message
-              : 'Failed to close onboarding',
-        },
+        { activeExtension: extensionIdOrPayload, activeCommand: commandId },
         false
       );
     }
   },
 
-  setActiveExtension: (payload?: { extensionId: string; commandId: string }) =>
-    set(
-      {
-        activeExtension: payload?.extensionId,
-        activeCommand: payload?.commandId,
-      },
-      false
-    ),
-
-  setCommands: (commands: Command[]) =>
+  setAvailableCommands: (commands: Command[]) =>
     set({ availableCommands: commands }, false),
 
-  setInitialResults: (results: SearchResult[]) =>
-    set(
-      {
-        results,
-        loading: false,
-        error: undefined,
-        isActionsMenuOpen: false,
-        actionsMenuSelectedIndex: 0,
-      },
-      false
-    ),
+  setActionsMenuOpen: (isOpen: boolean) =>
+    set({ isActionsMenuOpen: isOpen }, false),
 
-  reset: () =>
-    set(
-      {
-        ...initialState,
-        theme: 'system',
-        isActionsMenuOpen: false,
-        actionsMenuSelectedIndex: 0,
-      },
-      false
-    ),
+  setActionsMenuSelectedIndex: (index: number) => {
+    const state = get();
+    const selectedResult = state.results[state.selectedIndex];
+    if (!selectedResult) {
+      return; // Don't change state if no result selected
+    }
 
-  // Actions Menu Actions
+    const secondaryActions = selectedResult.actions.filter((a) => !a.primary);
+    const actionsCount = secondaryActions.length;
+    if (actionsCount === 0) {
+      return; // Don't change state if no secondary actions
+    }
+
+    // Wrap around navigation
+    let newIndex = index;
+    if (index < 0) {
+      newIndex = actionsCount - 1;
+    } else if (index >= actionsCount) {
+      newIndex = 0;
+    }
+    set({ actionsMenuSelectedIndex: newIndex }, false);
+  },
+
+  // Convenience Actions
+  open: () => {
+    get().setIsOpen(true);
+    get().setSelectedIndex(0);
+    // Don't set loading here - results should already be preloaded
+  },
+
+  close: () => {
+    if (!get().isLearningMode) {
+      get().setIsOpen(false); // won't close if in learning mode
+    }
+    get().setQuery('');
+    get().setSelectedIndex(0);
+    get().setError(undefined);
+    get().setActiveExtension(undefined, undefined);
+    get().closeActionsMenu();
+
+    // Preload results for next open in background
+    setTimeout(() => {
+      const { performSearch } = get();
+      performSearch('');
+    }, 100); // Small delay to avoid blocking close animation
+  },
+
+  toggleActionsMenu: () => {
+    const state = get();
+    if (state.isActionsMenuOpen) {
+      get().closeActionsMenu();
+    } else {
+      get().openActionsMenu();
+    }
+  },
+
   openActionsMenu: () => {
     const state = get();
     const selectedResult = state.results[state.selectedIndex];
@@ -332,43 +213,17 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
       selectedResult &&
       selectedResult.actions.filter((a) => !a.primary).length > 0
     ) {
-      set({ isActionsMenuOpen: true, actionsMenuSelectedIndex: 0 }, false);
+      get().setActionsMenuOpen(true);
+      get().setActionsMenuSelectedIndex(0);
     }
   },
 
-  closeActionsMenu: () =>
-    set({ isActionsMenuOpen: false, actionsMenuSelectedIndex: 0 }, false),
-
-  toggleActionsMenu: () => {
-    const state = get();
-    if (state.isActionsMenuOpen) {
-      set({ isActionsMenuOpen: false, actionsMenuSelectedIndex: 0 }, false);
-    } else {
-      state.openActionsMenu();
-    }
+  closeActionsMenu: () => {
+    get().setActionsMenuOpen(false);
+    set({ actionsMenuSelectedIndex: 0 }, false); // Force reset to 0
   },
 
-  setActionsMenuSelectedIndex: (index: number) => {
-    const state = get();
-    const selectedResult = state.results[state.selectedIndex];
-    if (selectedResult) {
-      const secondaryActions = selectedResult.actions.filter((a) => !a.primary);
-      const actionsCount = secondaryActions.length;
-      if (actionsCount === 0) return;
-
-      // Wrap around navigation
-      let newIndex = index;
-      if (index < 0) {
-        newIndex = actionsCount - 1; // Wrap to last item
-      } else if (index >= actionsCount) {
-        newIndex = 0; // Wrap to first item
-      }
-
-      set({ actionsMenuSelectedIndex: newIndex }, false);
-    }
-  },
-
-  // Async actions
+  // Async Actions (Side Effects)
   loadCommands: async () => {
     try {
       const broker = getContentBroker();
@@ -380,125 +235,42 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
 
       if (response.success && response.data) {
         const { commands } = response.data as { commands: Command[] };
-        const { isLearningMode } = get();
 
-        // Filter commands based on learning mode on frontend
-        const filteredCommands = commands.filter((command) => {
-          const isOnboardingCommand = command.id.startsWith('onboarding.');
-          // In regular mode, exclude onboarding commands
-          // In learning mode, show all commands (tips will be filtered by query in loadInitialResults)
-          return isLearningMode ? true : !isOnboardingCommand;
-        });
-        console.log(filteredCommands);
-
-        set({ availableCommands: filteredCommands }, false);
+        get().setAvailableCommands(commands);
       }
     } catch (error) {
-      // Failed to load commands
-    }
-  },
-
-  loadLearningResults: async () => {
-    try {
-      const broker = getContentBroker();
-      const response = await broker.sendSearchRequest(
-        'onboarding',
-        'onboarding.tips',
-        ''
-      );
-
-      if (response.success && response.data) {
-        // If no tips remaining, show graduation card
-        if (response.data.length === 0) {
-          set(
-            {
-              showGraduateCard: true,
-              results: [],
-              loading: false,
-              error: undefined,
-            },
-            false
-          );
-        } else {
-          set(
-            {
-              showGraduateCard: false,
-              results: response.data,
-              loading: false,
-              error: undefined,
-            },
-            false
-          );
-        }
-      }
-    } catch (error) {
-      set(
-        {
-          error: 'Failed to load learning tips',
-          loading: false,
-        },
-        false
-      );
+      // Failed to load commands - could set error state here
     }
   },
 
   performSearch: debounce(async (query: string) => {
-    const { isLearningMode, availableCommands } = get();
-
-    set(
-      {
-        selectedIndex: 0,
-        isActionsMenuOpen: false,
-        actionsMenuSelectedIndex: 0,
-      },
-      false
-    );
+    const { availableCommands } = get();
 
     try {
-      if (!query.trim() && isLearningMode) {
-        // If query is empty in learning mode, load learning results
-        await get().loadLearningResults();
-        return;
-      }
-
-      set({ loading: true }, false);
+      get().setLoading(true);
 
       const broker = getContentBroker();
-      // Perform search directly
       const searchResult = await performSearchService({
         query,
         availableCommands,
         broker,
       });
-      set(
-        {
-          results: searchResult.results,
-          selectedIndex: 0,
-          loading: false,
-          error: searchResult.error, // This will be undefined if no error, clearing previous errors
-        },
-        false
-      );
+
+      get().setResults(searchResult.results);
+      get().setLoading(false);
+      get().setError(searchResult.error);
 
       if (searchResult.activeExtension && searchResult.activeCommand) {
-        set(
-          {
-            activeExtension: searchResult.activeExtension,
-            activeCommand: searchResult.activeCommand,
-          },
-          false
+        get().setActiveExtension(
+          searchResult.activeExtension,
+          searchResult.activeCommand
         );
       } else {
-        set({ activeExtension: undefined, activeCommand: undefined }, false);
+        get().setActiveExtension(undefined, undefined);
       }
     } catch (error) {
-      set(
-        {
-          error: error instanceof Error ? error.message : 'Search failed',
-          loading: false,
-        },
-        false
-      );
+      get().setError(error instanceof Error ? error.message : 'Search failed');
+      get().setLoading(false);
     }
   }, 300),
 
@@ -515,10 +287,8 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
       const [extensionId, commandId] = command.id.split('.');
 
       if (command.type === 'search') {
-        // Set query to the appropriate alias based on the command
         let queryAlias = '';
         if (command.alias && command.alias.length > 0) {
-          // Use the first alias, add space for non-immediate aliases
           const [firstAlias] = command.alias;
           queryAlias = firstAlias;
           if (!command.immediateAlias) {
@@ -526,15 +296,9 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
           }
         }
 
-        set(
-          {
-            activeExtension: extensionId,
-            activeCommand: commandId,
-            query: queryAlias,
-            results: [],
-          },
-          false
-        );
+        get().setActiveExtension(extensionId, commandId);
+        get().setQuery(queryAlias);
+        get().setResults([]);
       } else {
         try {
           const response = await broker.sendActionRequest(
@@ -544,24 +308,14 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
           );
 
           if (response.success) {
-            set({
-              isOpen: false,
-              query: '',
-              selectedIndex: 0,
-              results: [],
-              error: undefined,
-              activeExtension: undefined,
-              activeCommand: undefined,
-              isActionsMenuOpen: false,
-              actionsMenuSelectedIndex: 0,
-            });
+            get().close();
           } else {
-            set({ error: response.error });
+            get().setError(response.error);
           }
         } catch (error) {
-          set({
-            error: error instanceof Error ? error.message : 'Action failed',
-          });
+          get().setError(
+            error instanceof Error ? error.message : 'Action failed'
+          );
         }
       }
       return;
@@ -580,7 +334,6 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
       );
 
       if (response.success) {
-        // Check if the response contains a frontend action
         if (
           response.data &&
           typeof response.data === 'object' &&
@@ -589,66 +342,65 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
           const frontendAction = response.data as FrontendAction;
 
           if (frontendAction.action === 'UPDATE_QUERY') {
-            // Update the query - this will trigger automatic search due to store reactivity
-            set({ query: frontendAction.query }, false);
+            get().setQuery(frontendAction.query);
             return;
           }
         }
 
         // Default behavior: close the overlay
-        set(
-          {
-            isOpen: false,
-            query: '',
-            selectedIndex: 0,
-            results: [],
-            error: undefined,
-            activeExtension: undefined,
-            activeCommand: undefined,
-            isActionsMenuOpen: false,
-            actionsMenuSelectedIndex: 0,
-          },
-          false
-        );
+        get().close();
       } else {
-        set({ error: response.error }, false);
+        get().setError(response.error);
       }
     } catch (error) {
-      set(
-        {
-          error: error instanceof Error ? error.message : 'Action failed',
-        },
-        false
-      );
+      get().setError(error instanceof Error ? error.message : 'Action failed');
     }
-  },
-
-  selectCommand: (commandId: string) => {
-    const [extensionId, cmdId] = commandId.split('.');
-    set(
-      {
-        activeExtension: extensionId,
-        activeCommand: cmdId,
-      },
-      false
-    );
   },
 }));
 
-// Initialize store - load commands, results and theme on creation
-// Learning mode is now determined by current page at creation time
-useOmniTabStore.getState().loadCommands();
-useOmniTabStore.getState().performSearch('');
+// Reactive Subscriptions
+useOmniTabStore.subscribe((state, prev) => {
+  // When isOpen becomes false, reset state
+  if (prev.isOpen && !state.isOpen) {
+    useOmniTabStore.getState().setQuery('');
+    useOmniTabStore.getState().setSelectedIndex(0);
+    useOmniTabStore.getState().setError(undefined);
+    useOmniTabStore.getState().setActiveExtension(undefined, undefined);
+    useOmniTabStore.getState().closeActionsMenu();
+  }
 
-// Initialize welcome animation state async
-shouldShowWelcomeAnimation()
-  .then((shouldShow) => {
-    useOmniTabStore.getState().setWelcomeAnimation(shouldShow);
-  })
-  .catch(() => {
-    // Default to not showing on error
-    useOmniTabStore.getState().setWelcomeAnimation(false);
-  });
+  // When isOpen becomes true, results should already be preloaded
+  // No need to load here to avoid flicker
+
+  // When query changes, trigger search and reset related state
+  if (prev.query !== state.query) {
+    useOmniTabStore.getState().setSelectedIndex(0);
+    useOmniTabStore.getState().closeActionsMenu();
+    useOmniTabStore.getState().performSearch(state.query);
+  }
+
+  // When selectedIndex changes, close actions menu
+  if (prev.selectedIndex !== state.selectedIndex) {
+    useOmniTabStore.getState().closeActionsMenu();
+  }
+
+  // When results change, clamp selectedIndex
+  if (prev.results !== state.results) {
+    const maxIndex = Math.max(0, state.results.length - 1);
+    if (state.selectedIndex > maxIndex) {
+      useOmniTabStore.getState().setSelectedIndex(maxIndex);
+    }
+  }
+});
+
+// Initialize store
+useOmniTabStore.getState().loadCommands();
+
+// Preload initial results in background
+setTimeout(() => {
+  const { performSearch } = useOmniTabStore.getState();
+  performSearch('');
+}, 50); // Small delay to let initialization complete
 
 // Load theme from settings
 settingsBroker
@@ -668,25 +420,4 @@ if (isDevMode && typeof window !== 'undefined') {
   // Subscribe to store changes for logging
   const logger = createStoreLogger('OmniTab');
   useOmniTabStore.subscribe(logger);
-
-  // Development debugging instructions
-  // eslint-disable-next-line no-console
-  console.info('[OmniTab] Store debugging enabled. Access via:', {
-    'View state': 'window.omniTabStore.getState()',
-    'Open OmniTab': 'window.omniTabStore.getState().open()',
-    'Reset welcome animation':
-      'window.omniTabStore.getState().resetWelcomeAnimation()',
-    Subscribe: 'window.omniTabStore.subscribe(console.log)',
-  });
 }
-
-// Subscribe to query changes for debounced search
-let previousQuery = '';
-
-useOmniTabStore.subscribe((state) => {
-  const currentQuery = state.query;
-  if (currentQuery !== previousQuery) {
-    previousQuery = currentQuery;
-    useOmniTabStore.getState().performSearch(currentQuery);
-  }
-});
