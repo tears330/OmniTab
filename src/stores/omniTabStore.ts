@@ -9,19 +9,22 @@ import type { Theme } from '@/types/settings';
 import { clamp, debounce, DebouncedFunction } from 'es-toolkit';
 import { create } from 'zustand';
 
-import { getContentBroker } from '@/services/messageBroker';
+import { getContentBroker, getPopupBroker } from '@/services/messageBroker';
 import { performSearch as performSearchService } from '@/services/searchService';
 import { settingsBroker } from '@/services/settingsBroker';
 import createStoreLogger from '@/utils/storeLogger';
+import { detectWindowContext, isPopupMode } from '@/utils/windowUtils';
 
 import { CORE_EXTENSION_ID, CoreCommandId } from '../extensions';
+
+type ViewMode = 'normal' | 'learning' | 'popup';
 
 interface OmniTabStore extends OmniTabState {
   // Theme
   theme: Theme;
 
-  // Learning Mode State
-  isLearningMode: boolean;
+  // View Mode State
+  viewMode: ViewMode;
 
   // First Run State
   isFirstRun: boolean;
@@ -38,7 +41,7 @@ interface OmniTabStore extends OmniTabState {
   setError: (error: string | undefined) => void;
   setSelectedIndex: (index: number) => void;
   setTheme: (theme: Theme) => void;
-  setIsLearningMode: (enabled: boolean) => void;
+  setViewMode: (mode: ViewMode) => void;
   setIsFirstRun: (isFirstRun: boolean) => void;
   setActiveExtension: ((extensionId?: string, commandId?: string) => void) &
     ((payload?: { extensionId: string; commandId: string }) => void);
@@ -75,20 +78,17 @@ const initialState: OmniTabState = {
 // Configure devtools for Chrome extension environment
 const isDevMode = process.env.NODE_ENV === 'development';
 
-// Detect if we're on the onboarding page
-const isOnboardingPage = () => {
-  if (typeof window === 'undefined') return false;
-  return (
-    window.location.pathname.includes('/onboarding/') ||
-    window.location.href.includes('onboarding/index.html')
-  );
-};
-
 // Create store with atomic actions
 export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
   ...initialState,
   theme: 'system',
-  isLearningMode: isOnboardingPage(),
+  viewMode: (() => {
+    const windowContext = detectWindowContext();
+    if (windowContext === 'popup') return 'popup';
+    if (windowContext === 'onboarding') return 'learning';
+    return 'normal';
+  })(),
+  isOpen: isPopupMode(), // Popup mode starts open
   isFirstRun: false, // Will be loaded from storage
   isActionsMenuOpen: false,
   actionsMenuSelectedIndex: 0,
@@ -122,8 +122,7 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
 
   setTheme: (theme: Theme) => set({ theme }, false),
 
-  setIsLearningMode: (enabled: boolean) =>
-    set({ isLearningMode: enabled }, false),
+  setViewMode: (mode: ViewMode) => set({ viewMode: mode }, false),
 
   setIsFirstRun: (isFirstRun: boolean) => set({ isFirstRun }, false),
 
@@ -189,6 +188,17 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
   },
 
   close: () => {
+    const state = get();
+
+    // In popup mode, close the window itself
+    if (state.viewMode === 'popup') {
+      if (typeof window !== 'undefined' && typeof window.close === 'function') {
+        window.close();
+      }
+      return;
+    }
+
+    // Normal close behavior for content script mode
     get().setIsOpen(false);
     get().setQuery('');
     get().setSelectedIndex(0);
@@ -232,7 +242,9 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
   // Async Actions (Side Effects)
   loadCommands: async () => {
     try {
-      const broker = getContentBroker();
+      const state = get();
+      const broker =
+        state.viewMode === 'popup' ? getPopupBroker() : getContentBroker();
       const response = await broker.sendActionRequest(
         CORE_EXTENSION_ID,
         CoreCommandId.GET_COMMANDS,
@@ -250,12 +262,13 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
   },
 
   performSearch: debounce(async (query: string) => {
-    const { availableCommands } = get();
+    const { availableCommands, viewMode } = get();
 
     try {
       get().setLoading(true);
 
-      const broker = getContentBroker();
+      const broker =
+        viewMode === 'popup' ? getPopupBroker() : getContentBroker();
       const searchResult = await performSearchService({
         query,
         availableCommands,
@@ -281,11 +294,11 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
   }, 300),
 
   executeAction: async (resultId: string, actionId: string) => {
-    const { results } = get();
+    const { results, viewMode } = get();
     const result = results.find((r) => r.id === resultId);
     if (!result) return;
 
-    const broker = getContentBroker();
+    const broker = viewMode === 'popup' ? getPopupBroker() : getContentBroker();
 
     // Handle command selection
     if (result.type === 'command' && result.metadata?.command) {

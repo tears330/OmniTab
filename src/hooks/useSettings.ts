@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { settingsBroker } from '@/services/settingsBroker';
-import { ExtensionSettings, Theme } from '@/types/settings';
+import { ExtensionSettings, Theme, ViewModePreference } from '@/types/settings';
 
 /**
  * Hook for managing extension settings
@@ -52,6 +52,15 @@ export default function useSettings() {
     }
   }, []);
 
+  const changeViewMode = useCallback(async (viewMode: ViewModePreference) => {
+    try {
+      await settingsBroker.updateViewMode(viewMode);
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error('Failed to change view mode:', error);
+    }
+  }, []);
+
   // Command settings
   const setCommandEnabled = useCallback(
     async (commandId: string, enabled: boolean) => {
@@ -90,6 +99,8 @@ export default function useSettings() {
     // Appearance
     theme: settings?.appearance.theme ?? 'system',
     changeTheme,
+    viewMode: settings?.appearance.viewMode ?? 'in-page',
+    changeViewMode,
     // Commands
     commands: settings?.commands ?? {},
     setCommandEnabled,

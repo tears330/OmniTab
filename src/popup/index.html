@@ -2,11 +2,28 @@
 <html>
   <head>
     <meta charset="UTF-8" />
-    <title>my ext popup page</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OmniTab</title>
+    <style>
+      body {
+        transition: background-color 0.2s ease;
+        margin: 0;
+        background-color: #f9fafb;
+        padding: 0;
+        width: 700px;
+        overflow: hidden;
+      }
+
+      /* Dark mode support */
+      @media (prefers-color-scheme: dark) {
+        body {
+          background-color: #030712;
+        }
+      }
+    </style>
   </head>
 
   <body>
-    <div id="my-ext-popup-page"></div>
     <script type="module" src="./index.tsx"></script>
   </body>
 </html>

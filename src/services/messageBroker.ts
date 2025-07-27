@@ -11,7 +11,7 @@ import type {
 export interface BrokerMessage {
   id: string;
   timestamp: number;
-  source: 'content' | 'background';
+  source: 'content' | 'background' | 'popup';
   message: ExtensionMessage;
 }
 
@@ -20,7 +20,7 @@ export interface BrokerResponse {
   response: ExtensionResponse;
 }
 
-// Content script side of the message broker
+// Base message broker for content scripts and popups
 export class ContentMessageBroker {
   private pendingRequests = new Map<
     string,
@@ -31,7 +31,10 @@ export class ContentMessageBroker {
     }
   >();
 
-  constructor(private timeout = 5000) {
+  constructor(
+    private timeout = 5000,
+    private source: 'content' | 'popup' = 'content'
+  ) {
     // Listen for responses from background
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     chrome.runtime.onMessage.addListener((message, _sender, _sendResponse) => {
@@ -81,7 +84,7 @@ export class ContentMessageBroker {
     const brokerMessage: BrokerMessage = {
       id: messageId,
       timestamp: Date.now(),
-      source: 'content',
+      source: this.source,
       message,
     };
 
@@ -145,12 +148,44 @@ export class BackgroundMessageBroker {
   >();
 
   constructor() {
-    // Listen for messages from content scripts
+    // Listen for messages from content scripts and popups
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     chrome.runtime.onMessage.addListener((message, sender, _sendResponse) => {
-      if (message.source === 'content' && message.message) {
-        this.handleMessage(message as BrokerMessage, sender.tab?.id);
+      // Handle both direct BrokerMessage format and wrapper format
+      let brokerMessage: BrokerMessage | null = null;
+      let messageSource: 'content' | 'popup' | undefined;
+
+      // Check if this is a direct BrokerMessage
+      if (
+        message.id &&
+        message.timestamp &&
+        message.source &&
+        message.message
+      ) {
+        brokerMessage = message as BrokerMessage;
+        if (
+          brokerMessage.source === 'content' ||
+          brokerMessage.source === 'popup'
+        ) {
+          messageSource = brokerMessage.source;
+        }
       }
+      // Check if this is the wrapper format used by tests
+      else if (
+        (message.source === 'content' || message.source === 'popup') &&
+        message.message
+      ) {
+        brokerMessage = message as BrokerMessage;
+        messageSource = message.source;
+      }
+
+      if (
+        brokerMessage &&
+        (messageSource === 'content' || messageSource === 'popup')
+      ) {
+        this.handleMessage(brokerMessage, sender.tab?.id, messageSource);
+      }
+
       // Return false to indicate we're not sending a response synchronously
       return false;
     });
@@ -176,7 +211,11 @@ export class BackgroundMessageBroker {
     this.extensions.delete(extensionId);
   }
 
-  private async handleMessage(brokerMessage: BrokerMessage, tabId?: number) {
+  private async handleMessage(
+    brokerMessage: BrokerMessage,
+    tabId?: number,
+    source?: 'content' | 'popup'
+  ) {
     const { id, message } = brokerMessage;
     const { extensionId, commandId, type, payload } = message;
 
@@ -201,13 +240,20 @@ export class BackgroundMessageBroker {
         throw new Error(`Unknown message type: ${type}`);
       }
 
-      // Send response back to content script
+      // Send response back to content script or popup
       const brokerResponse: BrokerResponse = {
         id,
         response,
       };
 
-      if (tabId !== undefined) {
+      if (source === 'popup') {
+        // For popup, send message directly to runtime
+        chrome.runtime.sendMessage({
+          type: 'broker-response',
+          ...brokerResponse,
+        });
+      } else if (tabId !== undefined) {
+        // For content script, send message to tab
         chrome.tabs.sendMessage(tabId, {
           type: 'broker-response',
           ...brokerResponse,
@@ -225,7 +271,14 @@ export class BackgroundMessageBroker {
         response: errorResponse,
       };
 
-      if (tabId !== undefined) {
+      if (source === 'popup') {
+        // For popup, send message directly to runtime
+        chrome.runtime.sendMessage({
+          type: 'broker-response',
+          ...brokerResponse,
+        });
+      } else if (tabId !== undefined) {
+        // For content script, send message to tab
         chrome.tabs.sendMessage(tabId, {
           type: 'broker-response',
           ...brokerResponse,
@@ -237,13 +290,21 @@ export class BackgroundMessageBroker {
 
 // Singleton instances
 let contentBroker: ContentMessageBroker | null = null;
+let popupBroker: ContentMessageBroker | null = null;
 let backgroundBroker: BackgroundMessageBroker | null = null;
 
 export function getContentBroker(): ContentMessageBroker {
   if (!contentBroker) {
-    contentBroker = new ContentMessageBroker();
+    contentBroker = new ContentMessageBroker(5000, 'content');
   }
   return contentBroker;
+}
+
+export function getPopupBroker(): ContentMessageBroker {
+  if (!popupBroker) {
+    popupBroker = new ContentMessageBroker(5000, 'popup');
+  }
+  return popupBroker;
 }
 
 export function getBackgroundBroker(): BackgroundMessageBroker {

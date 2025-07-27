@@ -3,6 +3,7 @@ import { JSX, useState } from 'react';
 import PageHeader from '@/components/PageHeader';
 
 import Content from '../content/Content';
+import useSettings from '../hooks/useSettings';
 import useTheme from '../hooks/useTheme';
 import AboutCard from './components/AboutCard';
 import ExtensionsCard from './components/ExtensionsCard';
@@ -10,9 +11,11 @@ import InfoCard from './components/InfoCard';
 import ShortcutCard from './components/ShortcutCard';
 import Sidebar from './components/Sidebar';
 import ThemeCard from './components/ThemeCard';
+import ViewModeCard from './components/ViewModeCard';
 
 export default function Options(): JSX.Element {
   const { theme, changeTheme } = useTheme();
+  const { viewMode, changeViewMode } = useSettings();
   const [activeCategory, setActiveCategory] = useState('general');
 
   const openKeyboardShortcuts = () => {
@@ -28,6 +31,10 @@ export default function Options(): JSX.Element {
           <div className='space-y-6'>
             <ShortcutCard onOpenSettings={openKeyboardShortcuts} />
             <ThemeCard theme={theme} onChangeTheme={changeTheme} />
+            <ViewModeCard
+              viewMode={viewMode}
+              onChangeViewMode={changeViewMode}
+            />
             <InfoCard />
           </div>
         );

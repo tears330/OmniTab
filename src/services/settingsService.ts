@@ -237,6 +237,17 @@ class SettingsService {
       validatedSettings.appearance.theme = DEFAULT_SETTINGS.appearance.theme;
     }
 
+    // Validate viewMode preference
+    if (
+      !settings.appearance.viewMode ||
+      !SETTINGS_VALIDATION_SCHEMA.appearance.viewMode.includes(
+        settings.appearance.viewMode
+      )
+    ) {
+      validatedSettings.appearance.viewMode =
+        DEFAULT_SETTINGS.appearance.viewMode;
+    }
+
     // Validate command settings - ensure each command has proper structure
     if (validatedSettings.commands) {
       Object.keys(validatedSettings.commands).forEach((commandId) => {
@@ -270,6 +281,10 @@ class SettingsService {
         ...DEFAULT_SETTINGS,
         ...settings,
         version: DEFAULT_SETTINGS.version,
+        appearance: {
+          ...DEFAULT_SETTINGS.appearance,
+          ...settings.appearance,
+        },
       };
     }
 

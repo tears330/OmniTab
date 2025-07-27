@@ -41,6 +41,52 @@ async function initialize() {
 
 initialize();
 
+/**
+ * Open popup with proper cleanup
+ */
+async function openPopup(): Promise<void> {
+  try {
+    // Set popup for this specific action
+    await chrome.action.setPopup({ popup: 'src/popup/index.html' });
+    // Open the popup
+    await chrome.action.openPopup();
+    // Reset popup after a short delay to restore normal behavior
+    setTimeout(() => {
+      chrome.action.setPopup({ popup: '' });
+    }, 100);
+  } catch (error) {
+    // Settings service failed, but still try to show user feedback
+    // This is a rare edge case where both settings and popup fail
+  }
+}
+
+/**
+ * Handle OmniTab toggle based on user preference
+ */
+async function handleOmniTabToggle(tabId: number): Promise<void> {
+  try {
+    // Get user's viewMode preference
+    const settings = await settingsService.getSettings();
+    const viewModePreference = settings.appearance.viewMode;
+
+    if (viewModePreference === 'always-popup') {
+      // User prefers popup mode - always use popup
+      await openPopup();
+    } else {
+      // User prefers in-page mode - try content script with popup fallback
+      try {
+        await chrome.tabs.sendMessage(tabId, { action: 'toggle-omnitab' });
+      } catch (error) {
+        // Content script failed - open popup as fallback
+        await openPopup();
+      }
+    }
+  } catch (error) {
+    // Settings service failed - fallback to popup
+    await openPopup();
+  }
+}
+
 // Listen for extension installation
 chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === 'install') {
@@ -55,18 +101,18 @@ chrome.runtime.onInstalled.addListener((details) => {
 chrome.commands.onCommand.addListener((command) => {
   if (command === '_execute_action') {
     // Send message to content script to show the search overlay
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    chrome.tabs.query({ active: true, currentWindow: true }, async (tabs) => {
       if (tabs[0]?.id) {
-        chrome.tabs.sendMessage(tabs[0].id, { action: 'toggle-omnitab' });
+        await handleOmniTabToggle(tabs[0].id);
       }
     });
   }
 });
 
 // Also listen for action clicks (when user clicks the extension icon)
-chrome.action.onClicked.addListener((tab) => {
+chrome.action.onClicked.addListener(async (tab) => {
   if (tab.id) {
-    chrome.tabs.sendMessage(tab.id, { action: 'toggle-omnitab' });
+    await handleOmniTabToggle(tab.id);
   }
 });
 
