@@ -1,15 +1,16 @@
+// Import types first
 import type { Command, SearchResult } from '@/types/extension';
 import type { Theme } from '@/types/settings';
 import { act, renderHook } from '@testing-library/react';
 
-// Import store and services after mocking
+// Now import everything after mocking
 // eslint-disable-next-line import/first
 import { getContentBroker } from '@/services/messageBroker';
 
 // eslint-disable-next-line import/first
 import { useOmniTabStore } from '../omniTabStore';
 
-// Mock Chrome APIs first (before any imports)
+// Mock Chrome APIs FIRST (before store imports)
 const mockChrome = {
   storage: {
     local: {
