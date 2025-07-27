@@ -1,4 +1,6 @@
 import type { SearchResult } from '@/types/extension';
+import type { IFuseOptions } from 'fuse.js';
+import Fuse from 'fuse.js';
 
 import { getDomain, getFaviconUrl } from '@/utils/urlUtils';
 
@@ -11,7 +13,7 @@ import {
 } from './constants';
 
 /**
- * Search browser bookmarks
+ * Search browser bookmarks using Fuse.js for improved fuzzy matching
  */
 export async function searchBookmarks(
   query: string
@@ -37,22 +39,38 @@ export async function searchBookmarks(
 
       traverseBookmarks(bookmarkTreeNodes);
 
-      // If there's a query, filter bookmarks
-      if (query) {
-        const lowerQuery = query.toLowerCase();
-        const filtered = allBookmarks.filter(
-          (bookmark) =>
-            bookmark.title?.toLowerCase().includes(lowerQuery) ||
-            bookmark.url?.toLowerCase().includes(lowerQuery)
-        );
-        resolve(filtered);
-      } else {
-        // Sort by date added (newest first)
+      // If no query, return recent bookmarks sorted by date
+      if (!query) {
         const sorted = allBookmarks.sort(
           (a, b) => (b.dateAdded || 0) - (a.dateAdded || 0)
         );
         resolve(sorted.slice(0, BOOKMARK_LIMITS.MAX_RECENT_BOOKMARKS));
+        return;
       }
+
+      // Configure Fuse.js for bookmark search
+      const fuseOptions: IFuseOptions<chrome.bookmarks.BookmarkTreeNode> = {
+        keys: [
+          { name: 'title', weight: 2 }, // Title is most important
+          { name: 'url', weight: 1 }, // URL is secondary
+        ],
+        threshold: 0.3, // Stricter matching for bookmarks
+        distance: 100,
+        minMatchCharLength: 1,
+        includeScore: true,
+        shouldSort: true,
+      };
+
+      // Create Fuse instance and search
+      const fuse = new Fuse(allBookmarks, fuseOptions);
+      const fuseResults = fuse.search(query);
+
+      // Extract bookmarks from Fuse results and sort by recency and relevance
+      const searchResults = fuseResults
+        .map((result) => result.item)
+        .sort((a, b) => (b.dateAdded || 0) - (a.dateAdded || 0));
+
+      resolve(searchResults);
     });
   });
 }

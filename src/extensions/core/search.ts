@@ -1,4 +1,6 @@
 import type { Command, SearchResult } from '@/types/extension';
+import type { IFuseOptions } from 'fuse.js';
+import Fuse from 'fuse.js';
 
 import { buildCommandId } from '@/utils/searchUtils';
 
@@ -33,21 +35,36 @@ export function commandToSearchResult(cmd: Command): SearchResult {
 }
 
 /**
- * Searches for commands that match the query
+ * Searches for commands that match the query using Fuse.js
  */
 export function searchCommands(
   query: string,
   commands: Command[]
 ): SearchResult[] {
-  const lowerQuery = query.toLowerCase();
-  const matchingCommands = commands.filter(
-    (cmd) =>
-      cmd.name.toLowerCase().includes(lowerQuery) ||
-      cmd.description?.toLowerCase().includes(lowerQuery) ||
-      cmd.alias?.some((a) => a.includes(lowerQuery))
-  );
+  if (!query.trim()) {
+    return commands.map(commandToSearchResult);
+  }
 
-  return matchingCommands.map(commandToSearchResult);
+  // Configure Fuse.js for command search
+  const fuseOptions: IFuseOptions<Command> = {
+    keys: [
+      { name: 'name', weight: 3 }, // Name is most important
+      { name: 'description', weight: 1 }, // Description is secondary
+      { name: 'alias', weight: 2 }, // Aliases are important for quick access
+    ],
+    threshold: 0.3, // Stricter matching for commands
+    distance: 100,
+    minMatchCharLength: 1,
+    includeScore: true,
+    shouldSort: true,
+  };
+
+  // Create Fuse instance and search
+  const fuse = new Fuse(commands, fuseOptions);
+  const fuseResults = fuse.search(query);
+
+  // Extract commands from Fuse results and convert to search results
+  return fuseResults.map((result) => commandToSearchResult(result.item));
 }
 
 /**

@@ -42,8 +42,27 @@ describe('History Extension Search', () => {
   describe('searchHistory', () => {
     it('should search history with query', async () => {
       const mockHistoryItems = [
-        { id: '1', title: 'Example Page', url: 'https://example.com' },
-        { id: '2', title: 'Test Page', url: 'https://test.com' },
+        {
+          id: '1',
+          title: 'Example Page',
+          url: 'https://example.com',
+          visitCount: 5,
+          lastVisitTime: 1642248600000,
+        },
+        {
+          id: '2',
+          title: 'Test Page',
+          url: 'https://test.com',
+          visitCount: 3,
+          lastVisitTime: 1642248500000,
+        },
+        {
+          id: '3',
+          title: 'Another Page',
+          url: 'https://another.com',
+          visitCount: 2,
+          lastVisitTime: 1642248400000,
+        },
       ];
 
       mockChrome.history.search.mockImplementation((_options, callback) => {
@@ -52,14 +71,22 @@ describe('History Extension Search', () => {
 
       const result = await searchHistory('example');
 
+      // With Fuse.js, we get all history items first (text: ''), then filter locally
       expect(mockChrome.history.search).toHaveBeenCalledWith(
         {
-          text: 'example',
-          maxResults: HISTORY_LIMITS.MAX_RESULTS_WITH_QUERY,
+          text: '',
+          maxResults: HISTORY_LIMITS.MAX_RESULTS_WITH_QUERY * 2, // We fetch more for better fuzzy matching
         },
         expect.any(Function)
       );
-      expect(result).toEqual(mockHistoryItems);
+
+      // The result should only contain items that match "example" (filtered by Fuse.js)
+      expect(result).toHaveLength(1);
+      expect(result[0]).toMatchObject({
+        id: '1',
+        title: 'Example Page',
+        url: 'https://example.com',
+      });
     });
 
     it('should search recent history without query', async () => {
