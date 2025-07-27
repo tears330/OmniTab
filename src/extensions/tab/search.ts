@@ -1,4 +1,6 @@
 import type { SearchResult } from '@/types/extension';
+import type { IFuseOptions } from 'fuse.js';
+import Fuse from 'fuse.js';
 
 import { getDomain, getFaviconUrl } from '@/utils/urlUtils';
 
@@ -10,7 +12,7 @@ import {
 } from './constants';
 
 /**
- * Search for tabs matching the query
+ * Search for tabs matching the query using Fuse.js
  */
 export async function searchTabs(query: string): Promise<chrome.tabs.Tab[]> {
   return new Promise((resolve) => {
@@ -21,30 +23,50 @@ export async function searchTabs(query: string): Promise<chrome.tabs.Tab[]> {
         return;
       }
 
-      let results: chrome.tabs.Tab[];
-
+      // If no query, return all tabs with active tab first
       if (!query) {
-        // Return all tabs if no query
-        results = tabs;
-      } else {
-        // Simple filtering - the fuzzy search will be handled by the view layer
-        const lowerQuery = query.toLowerCase();
-        results = tabs.filter(
-          (tab) =>
-            tab.title?.toLowerCase().includes(lowerQuery) ||
-            tab.url?.toLowerCase().includes(lowerQuery)
-        );
+        const activeTabIndex = tabs.findIndex((tab) => tab.active);
+        if (activeTabIndex > 0) {
+          const activeTab = tabs[activeTabIndex];
+          const otherTabs = tabs.filter((_, index) => index !== activeTabIndex);
+          resolve([activeTab, ...otherTabs]);
+        } else {
+          resolve(tabs);
+        }
+        return;
       }
 
-      // Find the active tab and move it to the front
-      const activeTabIndex = results.findIndex((tab) => tab.active);
+      // Configure Fuse.js for tab search
+      const fuseOptions: IFuseOptions<chrome.tabs.Tab> = {
+        keys: [
+          { name: 'title', weight: 2 }, // Title is most important
+          { name: 'url', weight: 1 }, // URL is secondary
+        ],
+        threshold: 0.4, // More strict matching for tabs
+        distance: 100,
+        minMatchCharLength: 1,
+        includeScore: true,
+        shouldSort: true,
+      };
+
+      // Create Fuse instance and search
+      const fuse = new Fuse(tabs, fuseOptions);
+      const fuseResults = fuse.search(query);
+
+      // Extract tabs from Fuse results and apply active tab priority
+      const searchResults = fuseResults.map((result) => result.item);
+
+      // Find the active tab and move it to the front if it's in results
+      const activeTabIndex = searchResults.findIndex((tab) => tab.active);
       if (activeTabIndex > 0) {
-        const activeTab = results[activeTabIndex];
-        results.splice(activeTabIndex, 1);
-        results.unshift(activeTab);
+        const activeTab = searchResults[activeTabIndex];
+        const otherTabs = searchResults.filter(
+          (_, index) => index !== activeTabIndex
+        );
+        resolve([activeTab, ...otherTabs]);
+      } else {
+        resolve(searchResults);
       }
-
-      resolve(results);
     });
   });
 }
