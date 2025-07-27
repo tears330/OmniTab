@@ -1,31 +1,10 @@
-// Import types first
-// eslint-disable-next-line import/first
 import type { Command, SearchResult } from '@/types/extension';
-// eslint-disable-next-line import/first
 import type { Theme } from '@/types/settings';
-// eslint-disable-next-line import/first
 import { act, renderHook } from '@testing-library/react';
 
-// Import store and services after all mocking
-// eslint-disable-next-line import/first
 import { getContentBroker } from '@/services/messageBroker';
 
-// eslint-disable-next-line import/first
 import { useOmniTabStore } from '../omniTabStore';
-
-// Mock Chrome APIs BEFORE any imports that might use them
-const mockChrome = {
-  storage: {
-    local: {
-      get: jest.fn((_keys, callback) => {
-        callback({ firstRunCompleted: false });
-      }),
-      set: jest.fn(),
-    },
-  },
-};
-
-(global as any).chrome = mockChrome;
 
 // Mock window and location
 delete (window as any).location;
@@ -65,6 +44,9 @@ const mockGetContentBroker = getContentBroker as jest.MockedFunction<
   typeof getContentBroker
 >;
 
+// Get the global Chrome mock for test-specific setup
+const mockChrome = (global as any).chrome;
+
 describe('useOmniTabStore', () => {
   beforeEach(() => {
     // Reset store to initial state
@@ -82,6 +64,14 @@ describe('useOmniTabStore', () => {
     store.setAvailableCommands([]);
     store.setActionsMenuOpen(false);
     store.setActionsMenuSelectedIndex(0);
+
+    // Reset Chrome API mocks
+    mockChrome.storage.local.get.mockImplementation(
+      (_keys: any, callback: any) => {
+        callback({ firstRunCompleted: false });
+      }
+    );
+    mockChrome.storage.local.set.mockResolvedValue(undefined);
 
     // Clear mocks after store reset to account for initialization calls
     jest.clearAllMocks();
