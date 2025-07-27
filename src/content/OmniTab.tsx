@@ -1,11 +1,10 @@
-/* eslint-disable jsx-a11y/no-static-element-interactions */
-/* eslint-disable jsx-a11y/click-events-have-key-events */
 import React, { useCallback, useEffect } from 'react';
 
 import EmptyState from '@/components/EmptyState';
 import ResultsList from '@/components/ResultsList';
 import SearchInput from '@/components/SearchInput';
 import StatusBar from '@/components/StatusBar';
+import WelcomeContent from '@/components/WelcomeContent';
 import useKeyboardNavigation from '@/hooks/useKeyboardNavigation';
 import { useOmniTabStore } from '@/stores/omniTabStore';
 
@@ -39,6 +38,10 @@ function OmniTab({ isOpen, onClose }: OmniTabProps) {
   const handleSearchChange = useCallback(
     (query: string) => {
       store.setQuery(query);
+      // If user starts typing during first run, complete it
+      if (store.isFirstRun && query.length > 0) {
+        store.completeFirstRun();
+      }
     },
     [store]
   );
@@ -79,6 +82,8 @@ function OmniTab({ isOpen, onClose }: OmniTabProps) {
       onToggleActionsMenu: store.toggleActionsMenu,
       onCloseActionsMenu: store.closeActionsMenu,
       onSetActionsMenuSelectedIndex: store.setActionsMenuSelectedIndex,
+      isFirstRun: store.isFirstRun,
+      onCompleteFirstRun: store.completeFirstRun,
     });
 
   if (!isOpen) return null;
@@ -92,24 +97,36 @@ function OmniTab({ isOpen, onClose }: OmniTabProps) {
         onKeyDown={handleSearchInputKeyDown}
       />
 
-      {store.results.length > 0 && (
-        <ResultsList
-          results={store.results}
+      {/* Welcome State */}
+      {store.isFirstRun && <WelcomeContent query={store.query} />}
+
+      {/* Search Results (hidden during first run) */}
+      <div
+        className={`transition-all duration-500 ${store.isFirstRun ? 'pointer-events-none absolute inset-0 opacity-0' : 'opacity-100'}`}
+      >
+        {store.results.length > 0 && (
+          <ResultsList
+            results={store.results}
+            selectedIndex={store.selectedIndex}
+            onSelectResult={handleSelectResult}
+            onActionResult={store.executeAction}
+          />
+        )}
+        {store.results.length === 0 && !store.isFirstRun && (
+          <EmptyState searchTerm={store.query} />
+        )}
+      </div>
+
+      {!store.isFirstRun && (
+        <StatusBar
+          resultCount={store.results.length}
           selectedIndex={store.selectedIndex}
-          onSelectResult={handleSelectResult}
-          onActionResult={store.executeAction}
+          selectedResult={store.results[store.selectedIndex]}
+          loading={store.loading}
+          activeCommand={store.activeCommand}
+          error={store.error}
         />
       )}
-      {store.results.length === 0 && <EmptyState searchTerm={store.query} />}
-
-      <StatusBar
-        resultCount={store.results.length}
-        selectedIndex={store.selectedIndex}
-        selectedResult={store.results[store.selectedIndex]}
-        loading={store.loading}
-        activeCommand={store.activeCommand}
-        error={store.error}
-      />
     </div>
   );
 

@@ -5,7 +5,6 @@ import {
   BookmarkExtension,
   CoreExtension,
   HistoryExtension,
-  OnboardingExtension,
   TabExtension,
   TopSitesExtension,
 } from '../extensions';
@@ -18,9 +17,6 @@ async function initializeExtensions() {
   try {
     // Register core extension first
     await registry.registerExtension(new CoreExtension());
-
-    // Register onboarding extension (high priority)
-    await registry.registerExtension(new OnboardingExtension());
 
     // Register feature extensions
     await registry.registerExtension(new TabExtension());

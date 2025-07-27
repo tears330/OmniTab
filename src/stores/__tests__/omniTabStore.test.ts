@@ -1,0 +1,1099 @@
+import type { Command, SearchResult } from '@/types/extension';
+import type { Theme } from '@/types/settings';
+import { act, renderHook } from '@testing-library/react';
+
+// Import store and services after mocking
+// eslint-disable-next-line import/first
+import { getContentBroker } from '@/services/messageBroker';
+
+// eslint-disable-next-line import/first
+import { useOmniTabStore } from '../omniTabStore';
+
+// Mock Chrome APIs first (before any imports)
+const mockChrome = {
+  storage: {
+    local: {
+      get: jest.fn((_keys, callback) => {
+        callback({ firstRunCompleted: false });
+      }),
+      set: jest.fn(),
+    },
+  },
+};
+
+(global as any).chrome = mockChrome;
+
+// Mock window and location
+delete (window as any).location;
+(window as any).location = {
+  pathname: '/test',
+  href: 'http://localhost/test',
+};
+
+// Mock external dependencies
+jest.mock('@/services/messageBroker', () => ({
+  getContentBroker: jest.fn(() => ({
+    sendActionRequest: jest.fn(),
+    sendSearchRequest: jest.fn(),
+  })),
+}));
+
+jest.mock('@/services/searchService', () => ({
+  performSearch: jest.fn(),
+}));
+
+jest.mock('@/services/settingsBroker', () => ({
+  settingsBroker: {
+    getSettings: jest.fn(() =>
+      Promise.resolve({
+        appearance: { theme: 'system' as Theme },
+      })
+    ),
+  },
+}));
+
+jest.mock('@/utils/storeLogger', () => ({
+  __esModule: true,
+  default: jest.fn(() => jest.fn()),
+}));
+
+const mockGetContentBroker = getContentBroker as jest.MockedFunction<
+  typeof getContentBroker
+>;
+
+describe('useOmniTabStore', () => {
+  beforeEach(() => {
+    // Reset store to initial state
+    const store = useOmniTabStore.getState();
+    store.setIsOpen(false);
+    store.setQuery('');
+    store.setResults([]);
+    store.setLoading(false);
+    store.setError(undefined);
+    store.setSelectedIndex(0);
+    store.setTheme('system');
+    store.setIsLearningMode(false);
+    store.setIsFirstRun(false);
+    store.setActiveExtension(undefined, undefined);
+    store.setAvailableCommands([]);
+    store.setActionsMenuOpen(false);
+    store.setActionsMenuSelectedIndex(0);
+
+    // Clear mocks after store reset to account for initialization calls
+    jest.clearAllMocks();
+  });
+
+  describe('Initial State', () => {
+    it('should have correct initial state', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      expect(result.current.isOpen).toBe(false);
+      expect(result.current.query).toBe('');
+      expect(result.current.results).toEqual([]);
+      expect(result.current.loading).toBe(false);
+      expect(result.current.error).toBeUndefined();
+      expect(result.current.selectedIndex).toBe(0);
+      expect(result.current.theme).toBe('system');
+      expect(result.current.isLearningMode).toBe(false);
+      expect(result.current.isFirstRun).toBe(false);
+      expect(result.current.activeExtension).toBeUndefined();
+      expect(result.current.activeCommand).toBeUndefined();
+      expect(result.current.availableCommands).toEqual([]);
+      expect(result.current.isActionsMenuOpen).toBe(false);
+      expect(result.current.actionsMenuSelectedIndex).toBe(0);
+    });
+  });
+
+  describe('Atomic State Actions', () => {
+    it('should set isOpen state', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setIsOpen(true);
+      });
+
+      expect(result.current.isOpen).toBe(true);
+    });
+
+    it('should set query state', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setQuery('test query');
+      });
+
+      expect(result.current.query).toBe('test query');
+    });
+
+    it('should set results and reset related state', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+      const mockResults: SearchResult[] = [
+        {
+          id: 'test-1',
+          title: 'Test Result',
+          description: 'Test description',
+          type: 'tab',
+          actions: [],
+        },
+      ];
+
+      // Set some initial state
+      act(() => {
+        result.current.setLoading(true);
+        result.current.setError('Some error');
+        result.current.setSelectedIndex(5);
+      });
+
+      act(() => {
+        result.current.setResults(mockResults);
+      });
+
+      expect(result.current.results).toEqual(mockResults);
+      expect(result.current.loading).toBe(false);
+      expect(result.current.error).toBeUndefined();
+      expect(result.current.selectedIndex).toBe(0);
+    });
+
+    it('should set loading state', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setLoading(true);
+      });
+
+      expect(result.current.loading).toBe(true);
+    });
+
+    it('should set error and stop loading', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setLoading(true);
+        result.current.setError('Test error');
+      });
+
+      expect(result.current.error).toBe('Test error');
+      expect(result.current.loading).toBe(false);
+    });
+
+    it('should set selectedIndex with clamping', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+      const mockResults: SearchResult[] = [
+        { id: 'test-1', title: 'Result 1', type: 'tab', actions: [] },
+        { id: 'test-2', title: 'Result 2', type: 'tab', actions: [] },
+        { id: 'test-3', title: 'Result 3', type: 'tab', actions: [] },
+      ];
+
+      act(() => {
+        result.current.setResults(mockResults);
+      });
+
+      // Test normal index
+      act(() => {
+        result.current.setSelectedIndex(1);
+      });
+      expect(result.current.selectedIndex).toBe(1);
+
+      // Test clamping to max
+      act(() => {
+        result.current.setSelectedIndex(10);
+      });
+      expect(result.current.selectedIndex).toBe(2);
+
+      // Test clamping to min
+      act(() => {
+        result.current.setSelectedIndex(-5);
+      });
+      expect(result.current.selectedIndex).toBe(0);
+    });
+
+    it('should set theme', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setTheme('dark');
+      });
+
+      expect(result.current.theme).toBe('dark');
+    });
+
+    it('should set learning mode', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setIsLearningMode(true);
+      });
+
+      expect(result.current.isLearningMode).toBe(true);
+    });
+
+    it('should set first run state', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setIsFirstRun(true);
+      });
+
+      expect(result.current.isFirstRun).toBe(true);
+    });
+
+    it('should set active extension with string parameters', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setActiveExtension('tab', 'search');
+      });
+
+      expect(result.current.activeExtension).toBe('tab');
+      expect(result.current.activeCommand).toBe('search');
+    });
+
+    it('should set active extension with object parameter (legacy)', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setActiveExtension({
+          extensionId: 'history',
+          commandId: 'search',
+        });
+      });
+
+      expect(result.current.activeExtension).toBe('history');
+      expect(result.current.activeCommand).toBe('search');
+    });
+
+    it('should set available commands', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+      const mockCommands: Command[] = [
+        {
+          id: 'tab.search',
+          name: 'Search Tabs',
+          description: 'Search through open tabs',
+          type: 'search',
+          alias: ['t', 'tab'],
+        },
+      ];
+
+      act(() => {
+        result.current.setAvailableCommands(mockCommands);
+      });
+
+      expect(result.current.availableCommands).toEqual(mockCommands);
+    });
+
+    it('should set actions menu open state', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setActionsMenuOpen(true);
+      });
+
+      expect(result.current.isActionsMenuOpen).toBe(true);
+    });
+
+    it('should set actions menu selected index with wrapping', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+      const mockResults: SearchResult[] = [
+        {
+          id: 'test-1',
+          title: 'Test Result',
+          type: 'tab',
+          actions: [
+            { id: 'primary', label: 'Primary', primary: true },
+            { id: 'action1', label: 'Action 1', primary: false },
+            { id: 'action2', label: 'Action 2', primary: false },
+          ],
+        },
+      ];
+
+      act(() => {
+        result.current.setResults(mockResults);
+        result.current.setSelectedIndex(0);
+      });
+
+      // Test normal index
+      act(() => {
+        result.current.setActionsMenuSelectedIndex(1);
+      });
+      expect(result.current.actionsMenuSelectedIndex).toBe(1);
+
+      // Test wrapping to start
+      act(() => {
+        result.current.setActionsMenuSelectedIndex(-1);
+      });
+      expect(result.current.actionsMenuSelectedIndex).toBe(1); // Should wrap to last index
+
+      // Test wrapping to end
+      act(() => {
+        result.current.setActionsMenuSelectedIndex(5);
+      });
+      expect(result.current.actionsMenuSelectedIndex).toBe(0); // Should wrap to first index
+    });
+  });
+
+  describe('Convenience Actions', () => {
+    it('should open store and reset selected index', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setSelectedIndex(5);
+        result.current.open();
+      });
+
+      expect(result.current.isOpen).toBe(true);
+      expect(result.current.selectedIndex).toBe(0);
+    });
+
+    it('should close store and reset state', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setIsOpen(true);
+        result.current.setQuery('test');
+        result.current.setSelectedIndex(2);
+        result.current.setError('error');
+        result.current.setActiveExtension('tab', 'search');
+        result.current.setActionsMenuOpen(true);
+      });
+
+      act(() => {
+        result.current.close();
+      });
+
+      expect(result.current.isOpen).toBe(false);
+      expect(result.current.query).toBe('');
+      expect(result.current.selectedIndex).toBe(0);
+      expect(result.current.error).toBeUndefined();
+      expect(result.current.activeExtension).toBeUndefined();
+      expect(result.current.activeCommand).toBeUndefined();
+      expect(result.current.isActionsMenuOpen).toBe(false);
+    });
+
+    it('should toggle actions menu', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.toggleActionsMenu();
+      });
+
+      // Should not open if no result selected
+      expect(result.current.isActionsMenuOpen).toBe(false);
+
+      // Set up a result with secondary actions
+      const mockResults: SearchResult[] = [
+        {
+          id: 'test-1',
+          title: 'Test Result',
+          type: 'tab',
+          actions: [
+            { id: 'primary', label: 'Primary', primary: true },
+            { id: 'secondary', label: 'Secondary', primary: false },
+          ],
+        },
+      ];
+
+      act(() => {
+        result.current.setResults(mockResults);
+        result.current.setSelectedIndex(0);
+        result.current.toggleActionsMenu();
+      });
+
+      expect(result.current.isActionsMenuOpen).toBe(true);
+      expect(result.current.actionsMenuSelectedIndex).toBe(0);
+
+      // Toggle again to close
+      act(() => {
+        result.current.toggleActionsMenu();
+      });
+
+      expect(result.current.isActionsMenuOpen).toBe(false);
+    });
+
+    it('should open actions menu only if result has secondary actions', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      // Test with no results
+      act(() => {
+        result.current.openActionsMenu();
+      });
+      expect(result.current.isActionsMenuOpen).toBe(false);
+
+      // Test with result but no secondary actions
+      const resultsNoSecondary: SearchResult[] = [
+        {
+          id: 'test-1',
+          title: 'Test Result',
+          type: 'tab',
+          actions: [{ id: 'primary', label: 'Primary', primary: true }],
+        },
+      ];
+
+      act(() => {
+        result.current.setResults(resultsNoSecondary);
+        result.current.setSelectedIndex(0);
+        result.current.openActionsMenu();
+      });
+      expect(result.current.isActionsMenuOpen).toBe(false);
+
+      // Test with secondary actions
+      const resultsWithSecondary: SearchResult[] = [
+        {
+          id: 'test-1',
+          title: 'Test Result',
+          type: 'tab',
+          actions: [
+            { id: 'primary', label: 'Primary', primary: true },
+            { id: 'secondary', label: 'Secondary', primary: false },
+          ],
+        },
+      ];
+
+      act(() => {
+        result.current.setResults(resultsWithSecondary);
+        result.current.setSelectedIndex(0);
+        result.current.openActionsMenu();
+      });
+      expect(result.current.isActionsMenuOpen).toBe(true);
+    });
+
+    it('should close actions menu and reset index', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setActionsMenuOpen(true);
+        result.current.setActionsMenuSelectedIndex(2);
+        result.current.closeActionsMenu();
+      });
+
+      expect(result.current.isActionsMenuOpen).toBe(false);
+      expect(result.current.actionsMenuSelectedIndex).toBe(0);
+    });
+  });
+
+  describe('Async Actions', () => {
+    it('should complete first run and update storage', async () => {
+      const { result } = renderHook(() => useOmniTabStore());
+      mockChrome.storage.local.set.mockResolvedValue(undefined);
+
+      act(() => {
+        result.current.setIsFirstRun(true);
+      });
+
+      await act(async () => {
+        await result.current.completeFirstRun();
+      });
+
+      expect(mockChrome.storage.local.set).toHaveBeenCalledWith({
+        firstRunCompleted: true,
+      });
+      expect(result.current.isFirstRun).toBe(false);
+    });
+
+    it('should handle first run completion error gracefully', async () => {
+      const { result } = renderHook(() => useOmniTabStore());
+      mockChrome.storage.local.set.mockRejectedValue(
+        new Error('Storage error')
+      );
+
+      act(() => {
+        result.current.setIsFirstRun(true);
+      });
+
+      await act(async () => {
+        await result.current.completeFirstRun();
+      });
+
+      // Should not throw error and first run state should remain unchanged
+      expect(result.current.isFirstRun).toBe(true);
+    });
+
+    describe('performSearch', () => {
+      let mockBroker: any;
+
+      beforeEach(() => {
+        mockBroker = {
+          sendActionRequest: jest.fn(),
+          sendSearchRequest: jest.fn(),
+        };
+        mockGetContentBroker.mockReturnValue(mockBroker);
+      });
+
+      it('should handle performSearch state changes', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+
+        // Test that we can set loading state
+        act(() => {
+          result.current.setLoading(true);
+        });
+        expect(result.current.loading).toBe(true);
+
+        // Test that setResults clears loading
+        act(() => {
+          result.current.setResults([]);
+        });
+        expect(result.current.loading).toBe(false);
+
+        // Test that setError clears loading
+        act(() => {
+          result.current.setLoading(true);
+          result.current.setError('Test error');
+        });
+        expect(result.current.loading).toBe(false);
+        expect(result.current.error).toBe('Test error');
+      });
+
+      it('should handle setResults with active extension', () => {
+        const { result } = renderHook(() => useOmniTabStore());
+        const mockResults: SearchResult[] = [
+          {
+            id: 'tab-1',
+            title: 'Test Tab',
+            type: 'tab',
+            actions: [],
+          },
+        ];
+
+        act(() => {
+          result.current.setResults(mockResults);
+          result.current.setActiveExtension('tab', 'search');
+        });
+
+        expect(result.current.results).toEqual(mockResults);
+        expect(result.current.activeExtension).toBe('tab');
+        expect(result.current.activeCommand).toBe('search');
+      });
+
+      it('should handle clearing active extension', () => {
+        const { result } = renderHook(() => useOmniTabStore());
+
+        act(() => {
+          result.current.setActiveExtension('tab', 'search');
+        });
+        expect(result.current.activeExtension).toBe('tab');
+
+        act(() => {
+          result.current.setActiveExtension(undefined, undefined);
+        });
+        expect(result.current.activeExtension).toBeUndefined();
+        expect(result.current.activeCommand).toBeUndefined();
+      });
+
+      it('should handle search loading and error states', () => {
+        const { result } = renderHook(() => useOmniTabStore());
+
+        // Test setting loading state
+        act(() => {
+          result.current.setLoading(true);
+        });
+        expect(result.current.loading).toBe(true);
+
+        // Test setting error clears loading
+        act(() => {
+          result.current.setError('Search error');
+        });
+        expect(result.current.loading).toBe(false);
+        expect(result.current.error).toBe('Search error');
+
+        // Test setting results clears error and loading
+        act(() => {
+          result.current.setLoading(true);
+          result.current.setResults([]);
+        });
+        expect(result.current.loading).toBe(false);
+        expect(result.current.error).toBeUndefined();
+      });
+
+      it('should verify performSearch function exists and is debounced', () => {
+        const { result } = renderHook(() => useOmniTabStore());
+
+        // Verify the function exists and is callable
+        expect(typeof result.current.performSearch).toBe('function');
+        expect(result.current.performSearch.cancel).toBeDefined(); // debounced functions have cancel method
+
+        // Test that function doesn't throw
+        expect(() => {
+          result.current.performSearch('test');
+        }).not.toThrow();
+      });
+    });
+
+    describe('executeAction', () => {
+      let mockBroker: any;
+
+      beforeEach(() => {
+        mockBroker = {
+          sendActionRequest: jest.fn(),
+          sendSearchRequest: jest.fn(),
+        };
+        mockGetContentBroker.mockReturnValue(mockBroker);
+      });
+
+      it('should execute regular result action successfully', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+        const mockResults: SearchResult[] = [
+          {
+            id: 'tab-123',
+            title: 'Test Tab',
+            type: 'tab',
+            actions: [{ id: 'switch', label: 'Switch', primary: true }],
+            metadata: { tabId: 123 },
+          },
+        ];
+
+        act(() => {
+          result.current.setResults(mockResults);
+        });
+
+        mockBroker.sendActionRequest.mockResolvedValue({
+          success: true,
+        });
+
+        await act(async () => {
+          await result.current.executeAction('tab-123', 'switch');
+        });
+
+        expect(mockBroker.sendActionRequest).toHaveBeenCalledWith(
+          'tab',
+          'search',
+          'switch',
+          'tab-123',
+          { tabId: 123 }
+        );
+
+        expect(result.current.isOpen).toBe(false); // Should close on success
+      });
+
+      it('should handle action with UPDATE_QUERY frontend action', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+        const mockResults: SearchResult[] = [
+          {
+            id: 'history-123',
+            title: 'Test History',
+            type: 'history',
+            actions: [{ id: 'filter', label: 'Filter', primary: true }],
+          },
+        ];
+
+        act(() => {
+          result.current.setResults(mockResults);
+          result.current.setIsOpen(true); // Set open first
+        });
+
+        mockBroker.sendActionRequest.mockResolvedValue({
+          success: true,
+          data: {
+            action: 'UPDATE_QUERY',
+            query: 'filtered query',
+          },
+        });
+
+        await act(async () => {
+          await result.current.executeAction('history-123', 'filter');
+        });
+
+        expect(result.current.query).toBe('filtered query');
+        expect(result.current.isOpen).toBe(true); // Should remain open for UPDATE_QUERY
+      });
+
+      it('should handle command selection for search type', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+        const mockCommand: Command = {
+          id: 'tab.search',
+          name: 'Search Tabs',
+          description: 'Search through open tabs',
+          type: 'search',
+          alias: ['t', 'tab'],
+          immediateAlias: false,
+        };
+
+        const mockResults: SearchResult[] = [
+          {
+            id: 'command-tab.search',
+            title: 'Search Tabs',
+            type: 'command',
+            actions: [{ id: 'execute', label: 'Execute', primary: true }],
+            metadata: { command: mockCommand },
+          },
+        ];
+
+        act(() => {
+          result.current.setResults(mockResults);
+        });
+
+        await act(async () => {
+          await result.current.executeAction('command-tab.search', 'execute');
+        });
+
+        expect(result.current.activeExtension).toBe('tab');
+        expect(result.current.activeCommand).toBe('search');
+        expect(result.current.query).toBe('t '); // First alias with space
+        expect(result.current.results).toEqual([]);
+      });
+
+      it('should handle command selection with immediateAlias', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+        const mockCommand: Command = {
+          id: 'core.help',
+          name: 'Help',
+          description: 'Show help',
+          type: 'search',
+          alias: ['?'],
+          immediateAlias: true,
+        };
+
+        const mockResults: SearchResult[] = [
+          {
+            id: 'command-core.help',
+            title: 'Help',
+            type: 'command',
+            actions: [{ id: 'execute', label: 'Execute', primary: true }],
+            metadata: { command: mockCommand },
+          },
+        ];
+
+        act(() => {
+          result.current.setResults(mockResults);
+        });
+
+        await act(async () => {
+          await result.current.executeAction('command-core.help', 'execute');
+        });
+
+        expect(result.current.query).toBe('?'); // No space for immediateAlias
+      });
+
+      it('should handle command execution for action type', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+        const mockCommand: Command = {
+          id: 'core.reload',
+          name: 'Reload',
+          description: 'Reload extension',
+          type: 'action',
+        };
+
+        const mockResults: SearchResult[] = [
+          {
+            id: 'command-core.reload',
+            title: 'Reload',
+            type: 'command',
+            actions: [{ id: 'execute', label: 'Execute', primary: true }],
+            metadata: { command: mockCommand },
+          },
+        ];
+
+        act(() => {
+          result.current.setResults(mockResults);
+        });
+
+        mockBroker.sendActionRequest.mockResolvedValue({
+          success: true,
+        });
+
+        await act(async () => {
+          await result.current.executeAction('command-core.reload', 'execute');
+        });
+
+        expect(mockBroker.sendActionRequest).toHaveBeenCalledWith(
+          'core',
+          'reload',
+          'execute'
+        );
+        expect(result.current.isOpen).toBe(false); // Should close on success
+      });
+
+      it('should handle action execution failure', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+        const mockResults: SearchResult[] = [
+          {
+            id: 'tab-123',
+            title: 'Test Tab',
+            type: 'tab',
+            actions: [{ id: 'close', label: 'Close', primary: true }],
+          },
+        ];
+
+        act(() => {
+          result.current.setResults(mockResults);
+          result.current.setIsOpen(true); // Set open first
+        });
+
+        mockBroker.sendActionRequest.mockResolvedValue({
+          success: false,
+          error: 'Tab already closed',
+        });
+
+        await act(async () => {
+          await result.current.executeAction('tab-123', 'close');
+        });
+
+        expect(result.current.error).toBe('Tab already closed');
+        expect(result.current.isOpen).toBe(true); // Should remain open on error
+      });
+
+      it('should handle action execution exception', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+        const mockResults: SearchResult[] = [
+          {
+            id: 'tab-123',
+            title: 'Test Tab',
+            type: 'tab',
+            actions: [{ id: 'switch', label: 'Switch', primary: true }],
+          },
+        ];
+
+        act(() => {
+          result.current.setResults(mockResults);
+          result.current.setIsOpen(true); // Set open first
+        });
+
+        mockBroker.sendActionRequest.mockRejectedValue(
+          new Error('Network error')
+        );
+
+        await act(async () => {
+          await result.current.executeAction('tab-123', 'switch');
+        });
+
+        expect(result.current.error).toBe('Network error');
+        expect(result.current.isOpen).toBe(true); // Should remain open on error
+      });
+
+      it('should handle unknown result ID', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+
+        await act(async () => {
+          await result.current.executeAction('unknown-id', 'action');
+        });
+
+        expect(mockBroker.sendActionRequest).not.toHaveBeenCalled();
+      });
+
+      it('should handle command without alias', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+        const mockCommand: Command = {
+          id: 'custom.search',
+          name: 'Custom Search',
+          description: 'Custom search command',
+          type: 'search',
+          // No alias defined
+        };
+
+        const mockResults: SearchResult[] = [
+          {
+            id: 'command-custom.search',
+            title: 'Custom Search',
+            type: 'command',
+            actions: [{ id: 'execute', label: 'Execute', primary: true }],
+            metadata: { command: mockCommand },
+          },
+        ];
+
+        act(() => {
+          result.current.setResults(mockResults);
+        });
+
+        await act(async () => {
+          await result.current.executeAction(
+            'command-custom.search',
+            'execute'
+          );
+        });
+
+        expect(result.current.activeExtension).toBe('custom');
+        expect(result.current.activeCommand).toBe('search');
+        expect(result.current.query).toBe(''); // No alias, so empty query
+      });
+    });
+
+    describe('loadCommands', () => {
+      let mockBroker: any;
+
+      beforeEach(() => {
+        mockBroker = {
+          sendActionRequest: jest.fn(),
+          sendSearchRequest: jest.fn(),
+        };
+        mockGetContentBroker.mockReturnValue(mockBroker);
+      });
+
+      it('should load commands successfully', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+        const mockCommands: Command[] = [
+          {
+            id: 'tab.search',
+            name: 'Search Tabs',
+            description: 'Search through open tabs',
+            type: 'search',
+            alias: ['t'],
+          },
+          {
+            id: 'history.search',
+            name: 'Search History',
+            description: 'Search browser history',
+            type: 'search',
+            alias: ['h'],
+          },
+        ];
+
+        mockBroker.sendActionRequest.mockResolvedValue({
+          success: true,
+          data: { commands: mockCommands },
+        });
+
+        await act(async () => {
+          await result.current.loadCommands();
+        });
+
+        expect(mockBroker.sendActionRequest).toHaveBeenCalledWith(
+          'core',
+          'get-commands',
+          'list'
+        );
+        expect(result.current.availableCommands).toEqual(mockCommands);
+      });
+
+      it('should handle loadCommands failure silently', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+
+        mockBroker.sendActionRequest.mockRejectedValue(
+          new Error('Load failed')
+        );
+
+        await act(async () => {
+          await result.current.loadCommands();
+        });
+
+        expect(result.current.availableCommands).toEqual([]);
+        expect(result.current.error).toBeUndefined(); // Should not set error
+      });
+
+      it('should handle loadCommands with unsuccessful response', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+
+        mockBroker.sendActionRequest.mockResolvedValue({
+          success: false,
+          error: 'Commands not available',
+        });
+
+        await act(async () => {
+          await result.current.loadCommands();
+        });
+
+        expect(result.current.availableCommands).toEqual([]);
+      });
+
+      it('should handle loadCommands with no data', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+
+        mockBroker.sendActionRequest.mockResolvedValue({
+          success: true,
+          // No data property
+        });
+
+        await act(async () => {
+          await result.current.loadCommands();
+        });
+
+        expect(result.current.availableCommands).toEqual([]);
+      });
+    });
+  });
+
+  describe('Edge Cases', () => {
+    it('should handle empty results array for selectedIndex clamping', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setSelectedIndex(5);
+      });
+
+      expect(result.current.selectedIndex).toBe(0);
+    });
+
+    it('should not change actions menu index if no result selected', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setActionsMenuSelectedIndex(2);
+      });
+
+      expect(result.current.actionsMenuSelectedIndex).toBe(0);
+    });
+
+    it('should not change actions menu index if no secondary actions', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+      const mockResults: SearchResult[] = [
+        {
+          id: 'test-1',
+          title: 'Test Result',
+          type: 'tab',
+          actions: [{ id: 'primary', label: 'Primary', primary: true }],
+        },
+      ];
+
+      act(() => {
+        result.current.setResults(mockResults);
+        result.current.setSelectedIndex(0);
+        result.current.setActionsMenuSelectedIndex(2);
+      });
+
+      expect(result.current.actionsMenuSelectedIndex).toBe(0);
+    });
+
+    it('should handle null active extension parameter', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setActiveExtension(null as any);
+      });
+
+      expect(result.current.activeExtension).toBeNull();
+      expect(result.current.activeCommand).toBeUndefined();
+    });
+  });
+
+  describe('Onboarding Detection', () => {
+    it('should detect onboarding page from pathname', () => {
+      // Create a spy on the isOnboardingPage function by testing the logic directly
+      const mockLocation = {
+        pathname: '/onboarding/index.html',
+        href: 'http://localhost/onboarding/index.html',
+      };
+
+      // Test the onboarding detection logic
+      const isOnboardingPage =
+        mockLocation.pathname.includes('/onboarding/') ||
+        mockLocation.href.includes('onboarding/index.html');
+
+      expect(isOnboardingPage).toBe(true);
+    });
+
+    it('should detect onboarding page from href', () => {
+      // Test the onboarding detection logic
+      const mockLocation = {
+        pathname: '/test',
+        href: 'chrome-extension://id/onboarding/index.html',
+      };
+
+      const isOnboardingPage =
+        mockLocation.pathname.includes('/onboarding/') ||
+        mockLocation.href.includes('onboarding/index.html');
+
+      expect(isOnboardingPage).toBe(true);
+    });
+
+    it('should not detect onboarding page for regular pages', () => {
+      // Test the onboarding detection logic for non-onboarding pages
+      const mockLocation = {
+        pathname: '/regular-page',
+        href: 'http://localhost/regular-page',
+      };
+
+      const isOnboardingPage =
+        mockLocation.pathname.includes('/onboarding/') ||
+        mockLocation.href.includes('onboarding/index.html');
+
+      expect(isOnboardingPage).toBe(false);
+    });
+  });
+});

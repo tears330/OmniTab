@@ -2,11 +2,11 @@ import { JSX, useState } from 'react';
 
 import PageHeader from '@/components/PageHeader';
 
+import Content from '../content/Content';
 import useTheme from '../hooks/useTheme';
 import AboutCard from './components/AboutCard';
 import ExtensionsCard from './components/ExtensionsCard';
 import InfoCard from './components/InfoCard';
-import OnboardingCard from './components/OnboardingCard';
 import ShortcutCard from './components/ShortcutCard';
 import Sidebar from './components/Sidebar';
 import ThemeCard from './components/ThemeCard';
@@ -21,13 +21,6 @@ export default function Options(): JSX.Element {
     }
   };
 
-  const resetOnboarding = () => {
-    // Open the onboarding page in a new tab
-    chrome.tabs.create({
-      url: chrome.runtime.getURL('src/onboarding/index.html'),
-    });
-  };
-
   const renderContent = () => {
     switch (activeCategory) {
       case 'general':
@@ -35,7 +28,6 @@ export default function Options(): JSX.Element {
           <div className='space-y-6'>
             <ShortcutCard onOpenSettings={openKeyboardShortcuts} />
             <ThemeCard theme={theme} onChangeTheme={changeTheme} />
-            <OnboardingCard onResetOnboarding={resetOnboarding} />
             <InfoCard />
           </div>
         );
@@ -68,6 +60,7 @@ export default function Options(): JSX.Element {
           <div className='min-w-0 flex-1'>{renderContent()}</div>
         </div>
       </div>
+      <Content />
     </div>
   );
 }
