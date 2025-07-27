@@ -10,7 +10,7 @@ OmniTab is a keyboard-first tab manager Chrome extension that provides a Spotlig
 
 **Business Logic and Data Handling in Service Worker**: All business logic, data processing, and state management should be handled in the service worker (backend). The frontend should only be responsible for the view layer - rendering UI, handling user interactions, and displaying data. Communication between frontend and backend happens through message-based APIs to maintain clear separation of concerns.
 
-## Extension-Based Architecture (New)
+## Extension-Based Architecture
 
 OmniTab now uses a modular extension-based architecture where functionality is organized into pluggable extensions:
 
@@ -69,12 +69,12 @@ When creating new extensions, follow this modular pattern:
 ### Architecture Components
 
 - **Extension Registry** (`src/services/extensionRegistry.ts`) - Manages extension lifecycle and command routing
-- **Message Broker** (`src/services/messageBroker.ts`) - Handles communication between content and background scripts
-- **OmniTab Store** (`src/stores/omniTabStore.ts`) - Zustand store for global state management with debounced search and automatic initialization
-- **Settings System** - Unified settings management with clear frontend/backend separation:
-  - `src/services/settingsService.ts` - **Backend-only** unified settings service with Chrome storage integration
+- **Message Broker** (`src/services/messageBroker.ts`) - Handles communication between content, popup, and background scripts with context-aware routing
+- **OmniTab Store** (`src/stores/omniTabStore.ts`) - Zustand store for global state management with multi-context support (normal, learning, popup modes), debounced search and automatic initialization
+- **Settings System** - Unified settings management with clear frontend/backend separation and view mode preferences:
+  - `src/services/settingsService.ts` - **Backend-only** unified settings service with Chrome storage integration and view mode preference handling
   - `src/services/settingsBroker.ts` - **Frontend-only** message-based broker for settings communication
-  - `src/types/settings.ts` - Settings schema and type definitions
+  - `src/types/settings.ts` - Settings schema and type definitions including view mode preferences
 
 ## Key Commands
 
@@ -105,15 +105,20 @@ pnpm preview
 
 ### Extension Structure
 
-- **Background Service Worker**: `src/background/index.ts` - Handles keyboard commands, tab search, switching, and closing operations
+- **Background Service Worker**: `src/background/index.ts` - Handles keyboard commands, tab search, switching, and closing operations with smart popup fallback and view mode preference support
 - **Content Script**: `src/content/` - Injects the OmniTab search overlay into web pages
-  - `Content.tsx` - Main container that manages overlay visibility
-  - `OmniTab.tsx` - Refactored modular search interface component
+  - `Content.tsx` - Main container that manages overlay visibility and reusable for popup mode
+  - `OmniTab.tsx` - Refactored modular search interface component with multi-context support (normal, learning, popup modes)
 - **Options Page**: `src/options/` - Extension settings and configuration interface
   - `Options.tsx` - Main options page with settings management
-  - `components/` - Modular options page components (ThemeCard, ShortcutCard, etc.)
-- **Popup**: `src/popup/` - Extension popup interface (optional quick access)
-- **Manifest**: `src/manifest.ts` - Chrome extension manifest v3 with keyboard shortcut (Ctrl/Cmd+J) and tab permissions
+  - `components/` - Modular options page components (ThemeCard, ShortcutCard, ViewModeCard, etc.)
+- **Popup**: `src/popup/` - Extension popup interface for fallback and user preference
+  - `PopupApp.tsx` - Popup-specific wrapper that reuses content components
+  - `index.html` - Popup HTML with optimized loading and theme support
+- **Onboarding**: `src/onboarding/` - First-time user experience and feature introduction
+  - `OnboardingPage.tsx` - Interactive tutorial and welcome experience
+  - `index.html` - Onboarding page with guided setup
+- **Manifest**: `src/manifest.ts` - Chrome extension manifest v3 with dynamic popup support and tab permissions
 
 ### Modular Architecture (Refactored)
 
@@ -124,6 +129,7 @@ The main OmniTab component has been refactored into a clean, modular architectur
 - `src/utils/searchUtils.ts` - **Core search utilities** including command parsing, result creation, and safe search operations
 - `src/utils/urlUtils.ts` - URL-related utility functions including domain extraction and favicon resolution
 - `src/utils/keyboardUtils.ts` - Keyboard event utilities and Emacs navigation support
+- `src/utils/windowUtils.ts` - **Window context detection** utilities for popup, onboarding, content, and options contexts
 - `src/utils/createShadowRoot.tsx` - Shadow DOM creation utility for style isolation
 - `src/utils/storeLogger.ts` - Development-only store state logging utility for debugging
 
@@ -231,10 +237,15 @@ OmniTab supports multiple navigation methods for maximum accessibility:
 - `Enter` - Execute primary action:
   - **Tabs**: Switch to tab
   - **History/Bookmarks**: Open in new tab
-- `Ctrl+Enter` / `Cmd+Enter` - Secondary action:
-  - **Tabs**: Close tab
-  - **History/Bookmarks**: Same as Enter (open in new tab)
-- `Escape` - Close OmniTab
+- `Ctrl+K` / `Cmd+K` - Trigger secondary action menu
+- `Escape` - Close OmniTab (closes popup window in popup mode)
+
+#### **Popup Mode Behavior**
+
+- **Dynamic Selection**: Extension intelligently chooses between content script and popup based on page compatibility
+- **Popup Preference**: Users can set preference to always use popup mode via settings
+- **Seamless Experience**: Same keyboard shortcuts and functionality in both modes
+- **Window Management**: ESC key properly closes popup window instead of leaving blank page
 
 #### **Search Features**
 
@@ -266,6 +277,7 @@ The settings system is built with a clean separation between frontend and backen
 interface ExtensionSettings {
   appearance: {
     theme: 'system' | 'light' | 'dark';
+    viewMode: 'in-page' | 'always-popup';
   };
   commands: {
     [commandId: string]: {
@@ -286,6 +298,8 @@ interface ExtensionSettings {
 - **Command Management**: Individual command enable/disable functionality
 - **Error Handling**: Robust error handling with graceful degradation
 - **Service Worker Support**: Works in both DOM and service worker contexts
+- **View Mode Preferences**: Choose between in-page (with popup fallback) or always-popup mode
+- **Popup Integration**: Seamless settings access from both content script and popup contexts
 
 #### **Settings Usage**
 
@@ -298,7 +312,10 @@ import { settingsService } from '@/services/settingsService';
 const settings = await settingsService.getSettings();
 
 // Update appearance settings
-await settingsService.updateSettings('appearance', { theme: 'dark' });
+await settingsService.updateSettings('appearance', {
+  theme: 'dark',
+  viewMode: 'always-popup',
+});
 
 // Check if a command is enabled
 const isEnabled = await settingsService.isCommandEnabled('tab.search');
@@ -313,12 +330,15 @@ const resolvedTheme = await SettingsService.getCurrentTheme();
 import { useSettings } from '@/hooks/useSettings';
 
 function MyComponent() {
-  const { settings, updateTheme, setCommandEnabled, loading } = useSettings();
+  const { settings, updateTheme, updateViewMode, setCommandEnabled, loading } = useSettings();
 
   return (
     <div data-theme={settings?.appearance.theme}>
       <button onClick={() => updateTheme('dark')}>
         Switch to Dark Theme
+      </button>
+      <button onClick={() => updateViewMode('always-popup')}>
+        Use Always Popup Mode
       </button>
       <button onClick={() => setCommandEnabled('tab.search', false)}>
         Disable Tab Search
@@ -361,7 +381,9 @@ The project has comprehensive test coverage across all major components:
   - Message-based settings broker for frontend communication
   - Edge cases for service worker contexts and storage failures
   - Listener patterns and reactive updates
-- **Total Test Files**: 29 test files covering all major functionality
+  - View mode preferences and popup functionality testing
+- **Window Context**: Complete testing for `windowUtils` with all context detection scenarios
+- **Total Test Files**: 26 test suites covering all major functionality with 551 test cases
 - **Test Environment**: Jest with jsdom and React Testing Library support
 
 #### **Running Tests**
@@ -527,3 +549,18 @@ When working with the settings system, follow these patterns based on context:
 - **Validate schemas**: Test settings validation and migration logic
 - **Mock window.matchMedia**: Use `Object.defineProperty` for theme detection tests
 - **Separate concerns**: Test backend service directly, frontend broker through message mocking
+- **Test popup mode**: Use `windowUtils` mocking for popup context testing
+- **Test view mode preferences**: Include both `in-page` and `always-popup` preference scenarios
+
+#### **Settings Features**
+
+- **Chrome Storage Integration**: Automatic sync across browser instances using `chrome.storage.sync`
+- **Schema Validation**: Runtime validation and migration of settings data
+- **Default Settings**: Graceful fallback to defaults when storage is unavailable
+- **Change Notifications**: Event-driven updates with listener pattern
+- **Theme Management**: System preference detection with manual override support
+- **Command Management**: Individual command enable/disable functionality
+- **Error Handling**: Robust error handling with graceful degradation
+- **Service Worker Support**: Works in both DOM and service worker contexts
+- **View Mode Preferences**: Choose between in-page (with popup fallback) or always-popup mode
+- **Popup Integration**: Seamless settings access from both content script and popup contexts

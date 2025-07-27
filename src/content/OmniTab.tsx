@@ -86,10 +86,13 @@ function OmniTab({ isOpen, onClose }: OmniTabProps) {
       onCompleteFirstRun: store.completeFirstRun,
     });
 
-  if (!isOpen) return null;
+  // In popup mode, always render (no open/close state)
+  if (store.viewMode !== 'popup' && !isOpen) return null;
 
   const OmniTabContent = (
-    <div className='relative overflow-visible rounded-xl bg-white/95 shadow-2xl ring-1 ring-gray-300/50 backdrop-blur-xl dark:bg-gray-900/95 dark:ring-white/10'>
+    <div
+      className={`relative overflow-visible bg-white/95 shadow-2xl ring-1 ring-gray-300/50 backdrop-blur-xl dark:bg-gray-900/95 dark:ring-white/10 ${store.viewMode !== 'popup' ? 'rounded-xl' : ''}`}
+    >
       <SearchInput
         inputRef={inputRef}
         value={store.query}
@@ -130,7 +133,12 @@ function OmniTab({ isOpen, onClose }: OmniTabProps) {
     </div>
   );
 
-  if (store.isLearningMode) {
+  if (store.viewMode === 'learning' || store.viewMode === 'popup') {
+    // For popup mode, wrap in a container with fixed width and proper styling
+    if (store.viewMode === 'popup') {
+      return <div data-theme={resolvedTheme}>{OmniTabContent}</div>;
+    }
+    // For learning mode, return content as-is
     return OmniTabContent;
   }
 

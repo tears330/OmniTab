@@ -3,7 +3,11 @@
  * All settings operations in the frontend should go through this broker
  */
 
-import type { ExtensionSettings, Theme } from '@/types/settings';
+import type {
+  ExtensionSettings,
+  Theme,
+  ViewModePreference,
+} from '@/types/settings';
 
 export interface SettingsResponse<T = unknown> {
   success: boolean;
@@ -52,7 +56,22 @@ class SettingsBroker {
    * Update theme setting
    */
   async updateTheme(theme: Theme): Promise<void> {
-    await this.updateSettings('appearance', { theme });
+    const currentSettings = await this.getSettings();
+    await this.updateSettings('appearance', {
+      ...currentSettings.appearance,
+      theme,
+    });
+  }
+
+  /**
+   * Update view mode setting
+   */
+  async updateViewMode(viewMode: ViewModePreference): Promise<void> {
+    const currentSettings = await this.getSettings();
+    await this.updateSettings('appearance', {
+      ...currentSettings.appearance,
+      viewMode,
+    });
   }
 
   /**

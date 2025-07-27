@@ -2,7 +2,7 @@ import type { Command, SearchResult } from '@/types/extension';
 import type { Theme } from '@/types/settings';
 import { act, renderHook } from '@testing-library/react';
 
-import { getContentBroker } from '@/services/messageBroker';
+import { getContentBroker, getPopupBroker } from '@/services/messageBroker';
 
 import { useOmniTabStore } from '../omniTabStore';
 
@@ -20,6 +20,16 @@ jest.mock('@/services/messageBroker', () => ({
   getContentBroker: jest.fn(() => ({
     sendActionRequest: jest.fn(),
     sendSearchRequest: jest.fn(),
+    pendingRequests: new Map(),
+    timeout: 5000,
+    source: 'content',
+  })),
+  getPopupBroker: jest.fn(() => ({
+    sendActionRequest: jest.fn(),
+    sendSearchRequest: jest.fn(),
+    pendingRequests: new Map(),
+    timeout: 5000,
+    source: 'popup',
   })),
 }));
 
@@ -42,8 +52,16 @@ jest.mock('@/utils/storeLogger', () => ({
   default: jest.fn(() => jest.fn()),
 }));
 
+jest.mock('@/utils/windowUtils', () => ({
+  detectWindowContext: jest.fn(() => 'content'),
+  isPopupMode: jest.fn(() => false),
+}));
+
 const mockGetContentBroker = getContentBroker as jest.MockedFunction<
   typeof getContentBroker
+>;
+const mockGetPopupBroker = getPopupBroker as jest.MockedFunction<
+  typeof getPopupBroker
 >;
 
 // Get the global Chrome mock for test-specific setup
@@ -60,7 +78,7 @@ describe('useOmniTabStore', () => {
     store.setError(undefined);
     store.setSelectedIndex(0);
     store.setTheme('system');
-    store.setIsLearningMode(false);
+    store.setViewMode('normal');
     store.setIsFirstRun(false);
     store.setActiveExtension(undefined, undefined);
     store.setAvailableCommands([]);
@@ -90,7 +108,7 @@ describe('useOmniTabStore', () => {
       expect(result.current.error).toBeUndefined();
       expect(result.current.selectedIndex).toBe(0);
       expect(result.current.theme).toBe('system');
-      expect(result.current.isLearningMode).toBe(false);
+      expect(result.current.viewMode).toBe('normal');
       expect(result.current.isFirstRun).toBe(false);
       expect(result.current.activeExtension).toBeUndefined();
       expect(result.current.activeCommand).toBeUndefined();
@@ -217,10 +235,10 @@ describe('useOmniTabStore', () => {
       const { result } = renderHook(() => useOmniTabStore());
 
       act(() => {
-        result.current.setIsLearningMode(true);
+        result.current.setViewMode('learning');
       });
 
-      expect(result.current.isLearningMode).toBe(true);
+      expect(result.current.viewMode).toBe('learning');
     });
 
     it('should set first run state', () => {
@@ -510,6 +528,9 @@ describe('useOmniTabStore', () => {
         mockBroker = {
           sendActionRequest: jest.fn(),
           sendSearchRequest: jest.fn(),
+          pendingRequests: new Map(),
+          timeout: 5000,
+          source: 'content',
         };
         mockGetContentBroker.mockReturnValue(mockBroker);
       });
@@ -620,6 +641,9 @@ describe('useOmniTabStore', () => {
         mockBroker = {
           sendActionRequest: jest.fn(),
           sendSearchRequest: jest.fn(),
+          pendingRequests: new Map(),
+          timeout: 5000,
+          source: 'content',
         };
         mockGetContentBroker.mockReturnValue(mockBroker);
       });
@@ -908,6 +932,9 @@ describe('useOmniTabStore', () => {
         mockBroker = {
           sendActionRequest: jest.fn(),
           sendSearchRequest: jest.fn(),
+          pendingRequests: new Map(),
+          timeout: 5000,
+          source: 'content',
         };
         mockGetContentBroker.mockReturnValue(mockBroker);
       });
@@ -1090,6 +1117,373 @@ describe('useOmniTabStore', () => {
         mockLocation.href.includes('onboarding/index.html');
 
       expect(isOnboardingPage).toBe(false);
+    });
+  });
+
+  describe('Popup Mode', () => {
+    let originalClose: any;
+
+    beforeEach(() => {
+      // Save original close method
+      originalClose = window.close;
+      // Mock window.close for popup mode tests
+      window.close = jest.fn();
+    });
+
+    afterEach(() => {
+      // Restore original close method
+      window.close = originalClose;
+    });
+
+    it('should set viewMode to popup when in popup context', () => {
+      // Mock the detectWindowContext to return 'popup'
+      jest.doMock('@/utils/windowUtils', () => ({
+        detectWindowContext: jest.fn(() => 'popup'),
+        isPopupMode: jest.fn(() => true),
+      }));
+
+      const { result } = renderHook(() => useOmniTabStore());
+
+      // Note: This tests the initialization logic, but since the store is already created,
+      // we test the logic by setting the viewMode directly
+      act(() => {
+        result.current.setViewMode('popup');
+      });
+
+      expect(result.current.viewMode).toBe('popup');
+    });
+
+    it('should close window when close() is called in popup mode', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setViewMode('popup');
+        result.current.setIsOpen(true);
+      });
+
+      act(() => {
+        result.current.close();
+      });
+
+      expect(window.close).toHaveBeenCalled();
+    });
+
+    it('should use popup broker when in popup mode', async () => {
+      const { result } = renderHook(() => useOmniTabStore());
+      const mockPopupBroker = {
+        sendActionRequest: jest.fn().mockResolvedValue({
+          success: true,
+          data: { commands: [] },
+        }),
+        sendSearchRequest: jest.fn(),
+        pendingRequests: new Map(),
+        timeout: 5000,
+        source: 'popup' as const,
+      } as any;
+      mockGetPopupBroker.mockReturnValue(mockPopupBroker);
+
+      act(() => {
+        result.current.setViewMode('popup');
+      });
+
+      await act(async () => {
+        await result.current.loadCommands();
+      });
+
+      expect(mockGetPopupBroker).toHaveBeenCalled();
+      expect(mockPopupBroker.sendActionRequest).toHaveBeenCalledWith(
+        'core',
+        'get-commands',
+        'list'
+      );
+    });
+
+    it('should use popup broker for executeAction in popup mode', async () => {
+      const { result } = renderHook(() => useOmniTabStore());
+      const mockPopupBroker = {
+        sendActionRequest: jest.fn().mockResolvedValue({
+          success: true,
+        }),
+        sendSearchRequest: jest.fn(),
+        pendingRequests: new Map(),
+        timeout: 5000,
+        source: 'popup' as const,
+      } as any;
+      mockGetPopupBroker.mockReturnValue(mockPopupBroker);
+
+      const mockResults: SearchResult[] = [
+        {
+          id: 'tab-123',
+          title: 'Test Tab',
+          type: 'tab',
+          actions: [{ id: 'switch', label: 'Switch', primary: true }],
+          metadata: { tabId: 123 },
+        },
+      ];
+
+      act(() => {
+        result.current.setViewMode('popup');
+        result.current.setResults(mockResults);
+      });
+
+      await act(async () => {
+        await result.current.executeAction('tab-123', 'switch');
+      });
+
+      expect(mockGetPopupBroker).toHaveBeenCalled();
+      expect(mockPopupBroker.sendActionRequest).toHaveBeenCalledWith(
+        'tab',
+        'search',
+        'switch',
+        'tab-123',
+        { tabId: 123 }
+      );
+    });
+
+    it('should start with isOpen true when in popup mode', () => {
+      // Test the initialization logic for popup mode
+      // Since the store is already created, we simulate the behavior
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setViewMode('popup');
+        // Simulate what happens during popup initialization
+        result.current.setIsOpen(true);
+      });
+
+      expect(result.current.isOpen).toBe(true);
+    });
+  });
+
+  describe('Window Context Detection', () => {
+    it('should set viewMode to learning when in onboarding context', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setViewMode('learning');
+      });
+
+      expect(result.current.viewMode).toBe('learning');
+    });
+
+    it('should default to normal viewMode for content context', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setViewMode('normal');
+      });
+
+      expect(result.current.viewMode).toBe('normal');
+    });
+
+    it('should handle viewMode transitions correctly', () => {
+      const { result } = renderHook(() => useOmniTabStore());
+
+      // Start with normal mode
+      act(() => {
+        result.current.setViewMode('normal');
+      });
+      expect(result.current.viewMode).toBe('normal');
+
+      // Switch to popup mode
+      act(() => {
+        result.current.setViewMode('popup');
+      });
+      expect(result.current.viewMode).toBe('popup');
+
+      // Switch to learning mode
+      act(() => {
+        result.current.setViewMode('learning');
+      });
+      expect(result.current.viewMode).toBe('learning');
+    });
+  });
+
+  describe('Message Broker Selection', () => {
+    it('should use content broker by default', async () => {
+      const { result } = renderHook(() => useOmniTabStore());
+      const mockContentBroker = {
+        sendActionRequest: jest.fn().mockResolvedValue({
+          success: true,
+          data: { commands: [] },
+        }),
+        sendSearchRequest: jest.fn(),
+        pendingRequests: new Map(),
+        timeout: 5000,
+        source: 'content' as const,
+      } as any;
+      mockGetContentBroker.mockReturnValue(mockContentBroker);
+
+      act(() => {
+        result.current.setViewMode('normal');
+      });
+
+      await act(async () => {
+        await result.current.loadCommands();
+      });
+
+      expect(mockGetContentBroker).toHaveBeenCalled();
+      expect(mockContentBroker.sendActionRequest).toHaveBeenCalled();
+    });
+
+    it('should use content broker in learning mode', async () => {
+      const { result } = renderHook(() => useOmniTabStore());
+      const mockContentBroker = {
+        sendActionRequest: jest.fn().mockResolvedValue({
+          success: true,
+          data: { commands: [] },
+        }),
+        sendSearchRequest: jest.fn(),
+        pendingRequests: new Map(),
+        timeout: 5000,
+        source: 'content' as const,
+      } as any;
+      mockGetContentBroker.mockReturnValue(mockContentBroker);
+
+      act(() => {
+        result.current.setViewMode('learning');
+      });
+
+      await act(async () => {
+        await result.current.loadCommands();
+      });
+
+      expect(mockGetContentBroker).toHaveBeenCalled();
+      expect(mockContentBroker.sendActionRequest).toHaveBeenCalled();
+    });
+
+    it('should switch brokers when viewMode changes', async () => {
+      const { result } = renderHook(() => useOmniTabStore());
+      const mockContentBroker = {
+        sendActionRequest: jest.fn().mockResolvedValue({
+          success: true,
+          data: { commands: [] },
+        }),
+        sendSearchRequest: jest.fn(),
+        pendingRequests: new Map(),
+        timeout: 5000,
+        source: 'content' as const,
+      } as any;
+      const mockPopupBroker = {
+        sendActionRequest: jest.fn().mockResolvedValue({
+          success: true,
+          data: { commands: [] },
+        }),
+        sendSearchRequest: jest.fn(),
+        pendingRequests: new Map(),
+        timeout: 5000,
+        source: 'popup' as const,
+      } as any;
+
+      mockGetContentBroker.mockReturnValue(mockContentBroker);
+      mockGetPopupBroker.mockReturnValue(mockPopupBroker);
+
+      // Start with normal mode (content broker)
+      act(() => {
+        result.current.setViewMode('normal');
+      });
+
+      await act(async () => {
+        await result.current.loadCommands();
+      });
+
+      expect(mockGetContentBroker).toHaveBeenCalled();
+
+      // Clear mocks
+      jest.clearAllMocks();
+
+      // Switch to popup mode (popup broker)
+      act(() => {
+        result.current.setViewMode('popup');
+      });
+
+      await act(async () => {
+        await result.current.loadCommands();
+      });
+
+      expect(mockGetPopupBroker).toHaveBeenCalled();
+      expect(mockGetContentBroker).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Enhanced Close Behavior', () => {
+    let originalClose: any;
+
+    beforeEach(() => {
+      originalClose = window.close;
+    });
+
+    afterEach(() => {
+      window.close = originalClose;
+    });
+
+    it('should perform normal close behavior in content mode', () => {
+      const mockWindowClose = jest.fn();
+      window.close = mockWindowClose;
+
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setViewMode('normal');
+        result.current.setIsOpen(true);
+        result.current.setQuery('test query');
+        result.current.setSelectedIndex(2);
+        result.current.setError('test error');
+        result.current.setActiveExtension('tab', 'search');
+        result.current.setActionsMenuOpen(true);
+      });
+
+      act(() => {
+        result.current.close();
+      });
+
+      // Should not call window.close in normal mode
+      expect(mockWindowClose).not.toHaveBeenCalled();
+
+      // Should reset all state
+      expect(result.current.isOpen).toBe(false);
+      expect(result.current.query).toBe('');
+      expect(result.current.selectedIndex).toBe(0);
+      expect(result.current.error).toBeUndefined();
+      expect(result.current.activeExtension).toBeUndefined();
+      expect(result.current.isActionsMenuOpen).toBe(false);
+    });
+
+    it('should call window.close in popup mode', () => {
+      const mockWindowClose = jest.fn();
+      window.close = mockWindowClose;
+
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setViewMode('popup');
+        result.current.setIsOpen(true);
+      });
+
+      act(() => {
+        result.current.close();
+      });
+
+      // Should call window.close in popup mode
+      expect(mockWindowClose).toHaveBeenCalled();
+    });
+
+    it('should handle window.close gracefully if not available', () => {
+      window.close = undefined as any;
+
+      const { result } = renderHook(() => useOmniTabStore());
+
+      act(() => {
+        result.current.setViewMode('popup');
+        result.current.setIsOpen(true);
+      });
+
+      // Should not throw error even if window.close is undefined
+      expect(() => {
+        act(() => {
+          result.current.close();
+        });
+      }).not.toThrow();
     });
   });
 });

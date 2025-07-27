@@ -34,8 +34,8 @@ export default defineManifest({
     'topSites',
     'storage',
     'notifications',
+    'tabGroups',
   ],
-  optional_permissions: ['tabGroups'],
   host_permissions: [],
   content_security_policy: {
     extension_pages: "script-src 'self'; object-src 'self'",

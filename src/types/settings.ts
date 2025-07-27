@@ -3,6 +3,7 @@
  */
 
 export type Theme = 'light' | 'dark' | 'system';
+export type ViewModePreference = 'in-page' | 'always-popup';
 
 /**
  * Appearance settings for the extension
@@ -10,6 +11,8 @@ export type Theme = 'light' | 'dark' | 'system';
 export interface AppearanceSettings {
   /** Theme preference */
   theme: Theme;
+  /** View mode preference - where to show OmniTab */
+  viewMode: ViewModePreference;
 }
 
 /**
@@ -43,6 +46,7 @@ export interface ExtensionSettings {
 export const DEFAULT_SETTINGS: ExtensionSettings = {
   appearance: {
     theme: 'system',
+    viewMode: 'in-page',
   },
   commands: {
     // Tab extension commands
@@ -88,6 +92,7 @@ export interface SettingsChangeEvent {
 export interface SettingsValidationSchema {
   appearance: {
     theme: Theme[];
+    viewMode: ViewModePreference[];
   };
   commands: {
     [key: string]: {
@@ -99,6 +104,7 @@ export interface SettingsValidationSchema {
 export const SETTINGS_VALIDATION_SCHEMA: SettingsValidationSchema = {
   appearance: {
     theme: ['light', 'dark', 'system'],
+    viewMode: ['in-page', 'always-popup'],
   },
   commands: {
     // Validation for any command - must have enabled boolean field

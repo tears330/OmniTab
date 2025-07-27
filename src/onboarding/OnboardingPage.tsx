@@ -10,11 +10,20 @@ import { useOmniTabStore } from '../stores/omniTabStore';
 function OnboardingPage() {
   const { theme } = useTheme();
   const { shortcutKeys } = useShortcut();
+  const setViewMode = useOmniTabStore((state) => state.setViewMode);
 
   useEffect(() => {
+    // Set learning mode for onboarding page
+    setViewMode('learning');
+
     // Mark onboarding as viewed when component mounts
     chrome.storage.local.set({ onboardingCompleted: true });
-  }, []);
+
+    return () => {
+      // Reset to normal mode when leaving onboarding
+      setViewMode('normal');
+    };
+  }, [setViewMode]);
 
   const handleCustomizeShortcut = () => {
     // Navigate to Chrome's keyboard shortcuts page

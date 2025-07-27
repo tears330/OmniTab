@@ -54,7 +54,7 @@ describe('SettingsService', () => {
 
     it('should load saved settings from storage', async () => {
       const savedSettings: ExtensionSettings = {
-        appearance: { theme: 'dark' },
+        appearance: { theme: 'dark', viewMode: 'always-popup' },
         commands: { 'test:command': { enabled: false } },
         version: 1,
       };
@@ -127,7 +127,7 @@ describe('SettingsService', () => {
   describe('saveSettings', () => {
     it('should save settings to Chrome storage', async () => {
       const testSettings: ExtensionSettings = {
-        appearance: { theme: 'light' },
+        appearance: { theme: 'light', viewMode: 'in-page' },
         commands: { 'test:command': { enabled: true } },
         version: 1,
       };
@@ -182,7 +182,7 @@ describe('SettingsService', () => {
 
       const newSettings: ExtensionSettings = {
         ...DEFAULT_SETTINGS,
-        appearance: { theme: 'dark' },
+        appearance: { theme: 'dark', viewMode: 'in-page' },
       };
 
       mockChrome.storage.sync.set.mockImplementation((_data, callback) => {
@@ -200,7 +200,7 @@ describe('SettingsService', () => {
 
     it('should validate settings before saving', async () => {
       const invalidSettings = {
-        appearance: { theme: 'invalid' as any },
+        appearance: { theme: 'invalid' as any, viewMode: 'invalid' as any },
         commands: { 'test:command': { enabled: 'not-boolean' as any } },
         version: 1,
       };
@@ -214,7 +214,10 @@ describe('SettingsService', () => {
       expect(mockChrome.storage.sync.set).toHaveBeenCalledWith(
         {
           [SETTINGS_STORAGE_KEY]: expect.objectContaining({
-            appearance: { theme: DEFAULT_SETTINGS.appearance.theme },
+            appearance: {
+              theme: DEFAULT_SETTINGS.appearance.theme,
+              viewMode: DEFAULT_SETTINGS.appearance.viewMode,
+            },
             commands: { 'test:command': { enabled: true } },
           }),
         },
@@ -240,13 +243,19 @@ describe('SettingsService', () => {
         callback();
       });
 
-      await service.updateSettings('appearance', { theme: 'dark' });
+      await service.updateSettings('appearance', {
+        theme: 'dark',
+        viewMode: 'always-popup',
+      });
 
       expect(listener).toHaveBeenCalledWith({
         type: 'appearance',
         oldSettings: DEFAULT_SETTINGS,
         newSettings: expect.objectContaining({
-          appearance: { theme: 'dark' },
+          appearance: {
+            theme: 'dark',
+            viewMode: 'always-popup',
+          },
         }),
       });
     });
@@ -473,7 +482,7 @@ describe('SettingsService', () => {
   describe('validation', () => {
     it('should fix invalid command settings structure', async () => {
       const invalidSettings = {
-        appearance: { theme: 'light' as const },
+        appearance: { theme: 'light' as const, viewMode: 'in-page' as const },
         commands: {
           'valid:command': { enabled: true },
           'invalid:command': null as any,
@@ -495,7 +504,7 @@ describe('SettingsService', () => {
 
     it('should add missing commands section', async () => {
       const settingsWithoutCommands = {
-        appearance: { theme: 'light' as const },
+        appearance: { theme: 'light' as const, viewMode: 'in-page' as const },
         version: 1,
       } as any;
 
