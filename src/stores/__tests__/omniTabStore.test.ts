@@ -7,10 +7,12 @@ import { getContentBroker } from '@/services/messageBroker';
 import { useOmniTabStore } from '../omniTabStore';
 
 // Mock window and location
-delete (window as any).location;
-(window as any).location = {
-  pathname: '/test',
-  href: 'http://localhost/test',
+delete (global as any).window;
+(global as any).window = {
+  location: {
+    pathname: '/test',
+    href: 'http://localhost/test',
+  },
 };
 
 // Mock external dependencies

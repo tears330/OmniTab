@@ -2,7 +2,7 @@ import type { SearchResult } from '@/types/extension';
 import type { IFuseOptions } from 'fuse.js';
 import Fuse from 'fuse.js';
 
-import { getDomain, getFaviconUrl } from '@/utils/urlUtils';
+import { getFaviconUrl } from '@/utils/urlUtils';
 
 import {
   BOOKMARK_LIMITS,
@@ -84,7 +84,7 @@ export function bookmarkToSearchResult(
   return {
     id: `bookmark-${bookmark.id}`,
     title: bookmark.title || 'Untitled',
-    description: getDomain(bookmark.url ?? ''),
+    description: bookmark.url ?? '',
     icon: getFaviconUrl(bookmark.url || '', BOOKMARK_LIMITS.FAVICON_SIZE),
     type: BookmarkResultType.BOOKMARK,
     actions: [

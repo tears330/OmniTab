@@ -2,7 +2,7 @@ import type { SearchResult } from '@/types/extension';
 import type { IFuseOptions } from 'fuse.js';
 import Fuse from 'fuse.js';
 
-import { getDomain, getFaviconUrl } from '@/utils/urlUtils';
+import { getFaviconUrl } from '@/utils/urlUtils';
 
 import {
   HISTORY_LIMITS,
@@ -93,7 +93,7 @@ export function historyItemToSearchResult(
   return {
     id: `history-${item.id}`,
     title: item.title || 'Untitled',
-    description: getDomain(item.url ?? ''),
+    description: item.url ?? '',
     icon: getFaviconUrl(item.url ?? ''),
     type: HistoryResultType.HISTORY,
     actions: [

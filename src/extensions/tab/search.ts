@@ -2,7 +2,7 @@ import type { SearchResult } from '@/types/extension';
 import type { IFuseOptions } from 'fuse.js';
 import Fuse from 'fuse.js';
 
-import { getDomain, getFaviconUrl } from '@/utils/urlUtils';
+import { getFaviconUrl } from '@/utils/urlUtils';
 
 import {
   TabActionId,
@@ -78,7 +78,7 @@ export function tabToSearchResult(tab: chrome.tabs.Tab): SearchResult {
   return {
     id: `tab-${tab.id}`,
     title: tab.title ?? 'Untitled',
-    description: getDomain(tab.url ?? ''),
+    description: tab.url ?? '',
     icon: getFaviconUrl(tab.url ?? ''),
     type: TabResultType.TAB,
     actions: [
