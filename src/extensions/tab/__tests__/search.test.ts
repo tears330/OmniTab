@@ -1,4 +1,4 @@
-import { getDomain, getFaviconUrl } from '@/utils/urlUtils';
+import { getFaviconUrl } from '@/utils/urlUtils';
 
 import {
   TabActionId,
@@ -17,7 +17,6 @@ const mockChrome = {
 
 // Mock utility functions
 jest.mock('@/utils/urlUtils', () => ({
-  getDomain: jest.fn(),
   getFaviconUrl: jest.fn(),
 }));
 
@@ -26,13 +25,6 @@ global.chrome = mockChrome as any;
 describe('Tab Extension Search', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (getDomain as jest.Mock).mockImplementation((url: string) => {
-      try {
-        return new URL(url).hostname;
-      } catch {
-        return '';
-      }
-    });
     (getFaviconUrl as jest.Mock).mockReturnValue(
       'https://example.com/favicon.ico'
     );
@@ -161,12 +153,11 @@ describe('Tab Extension Search', () => {
 
       const result = tabToSearchResult(mockTab);
 
-      expect(getDomain).toHaveBeenCalledWith('https://example.com/page');
       expect(getFaviconUrl).toHaveBeenCalledWith('https://example.com/page');
       expect(result).toEqual({
         id: 'tab-123',
         title: 'Example Page',
-        description: 'example.com',
+        description: 'https://example.com/page',
         icon: 'https://example.com/favicon.ico',
         type: TabResultType.TAB,
         actions: [
@@ -267,8 +258,8 @@ describe('Tab Extension Search', () => {
 
       const result = tabToSearchResult(mockTab);
 
-      expect(getDomain).toHaveBeenCalledWith('');
       expect(getFaviconUrl).toHaveBeenCalledWith('');
+      expect(result.description).toBe('');
       expect(result.metadata?.url).toBeUndefined();
     });
 

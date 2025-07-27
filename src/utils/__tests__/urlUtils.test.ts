@@ -1,4 +1,9 @@
-import { getDomain, getExtensionIconUrl, getFaviconUrl } from '../urlUtils';
+import {
+  getDomain,
+  getExtensionIconUrl,
+  getFaviconUrl,
+  truncateUrl,
+} from '../urlUtils';
 
 // Mock chrome runtime
 const mockChrome = {
@@ -223,6 +228,105 @@ describe('urlUtils', () => {
         'assets/public/icon.png'
       );
       expect(result).toBe('chrome-extension://test-id/assets/public/icon.png');
+    });
+  });
+
+  describe('truncateUrl', () => {
+    it('should return URL without protocol if shorter than maxLength', () => {
+      expect(truncateUrl('https://example.com', 50)).toBe('example.com');
+      expect(truncateUrl('https://short.url/path', 50)).toBe('short.url/path');
+    });
+
+    it('should remove protocol and show full URL if it fits', () => {
+      const url = 'https://example.com/short/path';
+      // Protocol should be removed automatically
+      expect(truncateUrl(url, 50)).toBe('example.com/short/path');
+      expect(truncateUrl(url, 22)).toBe('example.com/short/path');
+    });
+
+    it('should truncate long URLs with ellipsis in the middle', () => {
+      const longUrl =
+        'https://www.booking.com/searchresults.html?ss=Hong+Kong%2C+Hong+Kong&efdco=1&label=gen173nr-10CAEoggI46AdIM1gEaGKIAQGYATO4AQfIAQzYAQPoAQH4AQGIAgGoAgG4Au3OmMQGwAIB0gIkMjk2N2I0ZTQtMTI2MC00YThmLWE5ZTctMWU3NDg3N2QyZGJi2AIB4AIB&aid=304142&lang=en-us&sb=1&src_elem=sb&src=index&dest_id=-1353149&dest_type=city&group_adults=2&no_rooms=1&group_children=0';
+      const result = truncateUrl(longUrl, 60);
+
+      expect(result).toContain('www.booking.com');
+      expect(result).toContain('...');
+      expect(result).toContain('group_children=0');
+      expect(result.length).toBeLessThanOrEqual(60);
+    });
+
+    it('should handle URLs without path', () => {
+      expect(truncateUrl('https://verylongdomainname.example.com', 20)).toBe(
+        'verylongdomainname.example.com'
+      );
+    });
+
+    it('should handle invalid URLs gracefully', () => {
+      const invalidUrl =
+        'not-a-valid-url-but-very-long-text-that-needs-truncation';
+      const result = truncateUrl(invalidUrl, 20);
+
+      expect(result).toContain('...');
+      expect(result.length).toBeLessThanOrEqual(20);
+    });
+
+    it('should handle empty URL', () => {
+      expect(truncateUrl('', 50)).toBe('');
+      expect(truncateUrl(null as any, 50)).toBe(null);
+      expect(truncateUrl(undefined as any, 50)).toBe(undefined);
+    });
+
+    it('should use default maxLength of 60', () => {
+      const longUrl =
+        'https://example.com/very/long/path/with/many/segments/that/exceed/sixty/characters/total';
+      const result = truncateUrl(longUrl);
+
+      expect(result.length).toBeLessThanOrEqual(60);
+    });
+
+    it('should preserve query parameters and hash at the end', () => {
+      const url =
+        'https://example.com/path/to/resource?param1=value1&param2=value2&param3=value3#section';
+      const result = truncateUrl(url, 50);
+
+      expect(result).toContain('example.com');
+      expect(result).toMatch(/value3|#section/);
+    });
+
+    it('should handle localhost URLs', () => {
+      const url = 'http://localhost:3000/api/v1/users/123/profile/settings';
+      const result = truncateUrl(url, 40);
+
+      expect(result).toContain('localhost:3000');
+      expect(result).toContain('...');
+    });
+
+    it('should handle file protocol URLs', () => {
+      const url =
+        'file:///Users/username/Documents/Projects/example/index.html';
+      const result = truncateUrl(url, 30);
+
+      expect(result).not.toContain('file://');
+      expect(result).toContain('...');
+      expect(result.length).toBeLessThanOrEqual(30);
+    });
+
+    it('should remove various protocols', () => {
+      expect(truncateUrl('https://example.com/path', 50)).toBe(
+        'example.com/path'
+      );
+      expect(truncateUrl('http://example.com/path', 50)).toBe(
+        'example.com/path'
+      );
+      expect(truncateUrl('file:///Users/test/file.html', 50)).toBe(
+        'Users/test/file.html'
+      );
+      expect(truncateUrl('ftp://ftp.example.com/file', 50)).toBe(
+        'ftp.example.com/file'
+      );
+      expect(truncateUrl('chrome-extension://abc123/page.html', 50)).toBe(
+        'page.html'
+      );
     });
   });
 });
