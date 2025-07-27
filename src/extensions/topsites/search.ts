@@ -1,9 +1,11 @@
 /**
  * TopSites Extension Search Utilities
- * Handles searching and filtering top sites
+ * Handles searching and filtering top sites using Fuse.js
  */
 
 import type { SearchResult } from '@/types/extension';
+import type { IFuseOptions } from 'fuse.js';
+import Fuse from 'fuse.js';
 
 import { getDomain, getFaviconUrl } from '@/utils/urlUtils';
 
@@ -69,7 +71,7 @@ export function topSiteToSearchResult(
 }
 
 /**
- * Filter top sites based on query
+ * Filter top sites based on query using Fuse.js for improved fuzzy matching
  */
 export function filterTopSites(
   topSites: chrome.topSites.MostVisitedURL[],
@@ -79,21 +81,37 @@ export function filterTopSites(
     return topSites.slice(0, TOPSITES_CONFIG.MAX_RESULTS);
   }
 
-  const normalizedQuery = query.toLowerCase();
+  // Configure Fuse.js for top sites search
+  const fuseOptions: IFuseOptions<chrome.topSites.MostVisitedURL> = {
+    keys: [
+      { name: 'title', weight: 2 }, // Title is most important
+      { name: 'url', weight: 1 }, // URL is secondary
+    ],
+    threshold: 0.4, // Moderate matching for top sites
+    distance: 100,
+    minMatchCharLength: 1,
+    includeScore: true,
+    shouldSort: true,
+    // Add custom getter for domain matching
+    getFn: (obj, path) => {
+      if (path === 'url') {
+        // Include both full URL and domain for better matching
+        const { url } = obj;
+        const domain = getDomain(url);
+        return `${url} ${domain}`;
+      }
+      return obj[path as keyof chrome.topSites.MostVisitedURL] as string;
+    },
+  };
 
-  return topSites
-    .filter((site) => {
-      const title = (site.title || '').toLowerCase();
-      const url = site.url.toLowerCase();
-      const domain = getDomain(site.url).toLowerCase();
+  // Create Fuse instance and search
+  const fuse = new Fuse(topSites, fuseOptions);
+  const fuseResults = fuse.search(query);
 
-      return (
-        title.includes(normalizedQuery) ||
-        url.includes(normalizedQuery) ||
-        domain.includes(normalizedQuery)
-      );
-    })
-    .slice(0, TOPSITES_CONFIG.MAX_RESULTS);
+  // Extract top sites from Fuse results (they're already sorted by relevance)
+  const searchResults = fuseResults.map((result) => result.item);
+
+  return searchResults.slice(0, TOPSITES_CONFIG.MAX_RESULTS);
 }
 
 /**
