@@ -23,6 +23,9 @@ interface OmniTabStore extends OmniTabState {
   // Learning Mode State
   isLearningMode: boolean;
 
+  // First Run State
+  isFirstRun: boolean;
+
   // Actions Menu State
   isActionsMenuOpen: boolean;
   actionsMenuSelectedIndex: number;
@@ -36,6 +39,7 @@ interface OmniTabStore extends OmniTabState {
   setSelectedIndex: (index: number) => void;
   setTheme: (theme: Theme) => void;
   setIsLearningMode: (enabled: boolean) => void;
+  setIsFirstRun: (isFirstRun: boolean) => void;
   setActiveExtension: ((extensionId?: string, commandId?: string) => void) &
     ((payload?: { extensionId: string; commandId: string }) => void);
   setAvailableCommands: (commands: Command[]) => void;
@@ -53,6 +57,7 @@ interface OmniTabStore extends OmniTabState {
   performSearch: DebouncedFunction<(query: string) => Promise<void>>;
   executeAction: (resultId: string, actionId: string) => Promise<void>;
   loadCommands: () => Promise<void>;
+  completeFirstRun: () => Promise<void>;
 }
 
 const initialState: OmniTabState = {
@@ -84,6 +89,7 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
   ...initialState,
   theme: 'system',
   isLearningMode: isOnboardingPage(),
+  isFirstRun: false, // Will be loaded from storage
   isActionsMenuOpen: false,
   actionsMenuSelectedIndex: 0,
 
@@ -118,6 +124,8 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
 
   setIsLearningMode: (enabled: boolean) =>
     set({ isLearningMode: enabled }, false),
+
+  setIsFirstRun: (isFirstRun: boolean) => set({ isFirstRun }, false),
 
   setActiveExtension: (
     extensionIdOrPayload?: string | { extensionId: string; commandId: string },
@@ -181,9 +189,7 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
   },
 
   close: () => {
-    if (!get().isLearningMode) {
-      get().setIsOpen(false); // won't close if in learning mode
-    }
+    get().setIsOpen(false);
     get().setQuery('');
     get().setSelectedIndex(0);
     get().setError(undefined);
@@ -356,6 +362,15 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
       get().setError(error instanceof Error ? error.message : 'Action failed');
     }
   },
+
+  completeFirstRun: async () => {
+    try {
+      await chrome.storage.local.set({ firstRunCompleted: true });
+      get().setIsFirstRun(false);
+    } catch (error) {
+      // Fail silently - not critical
+    }
+  },
 }));
 
 // Reactive Subscriptions
@@ -411,6 +426,13 @@ settingsBroker
   .catch(() => {
     // Keep default theme if settings load fails
   });
+
+// Check if this is the first run
+chrome.storage.local.get(['firstRunCompleted'], (result) => {
+  if (!result.firstRunCompleted) {
+    useOmniTabStore.getState().setIsFirstRun(true);
+  }
+});
 
 // Expose store to window in development for debugging
 if (isDevMode && typeof window !== 'undefined') {

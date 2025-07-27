@@ -66,7 +66,7 @@ export default function StatusBar({
   };
 
   return (
-    <div className='relative mt-2 px-3 py-2 text-xs text-gray-500 dark:text-gray-500'>
+    <div className='relative px-3 py-2 text-xs text-gray-500 dark:text-gray-500'>
       <div className='flex items-center justify-between'>
         <div className='flex items-center gap-2'>
           {(() => {

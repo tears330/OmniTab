@@ -1,13 +1,13 @@
 import { JSX } from 'react';
 
+import packageJson from '../../../package.json';
 import SettingField from './SettingField';
 
 export default function AboutCard(): JSX.Element {
   const packageInfo = {
-    name: 'OmniTab',
-    version: '0.6.1',
-    description:
-      'Spotlight for your browser - Instantly search, switch, and manage tabs with a keyboard-first command palette.',
+    name: packageJson.displayName || packageJson.name,
+    version: packageJson.version,
+    description: packageJson.description,
     github: 'https://github.com/tears330/omnitab',
   };
 

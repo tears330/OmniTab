@@ -20,6 +20,9 @@ interface UseKeyboardNavigationProps {
   onToggleActionsMenu: () => void;
   onCloseActionsMenu: () => void;
   onSetActionsMenuSelectedIndex: (index: number) => void;
+  // First run state
+  isFirstRun?: boolean;
+  onCompleteFirstRun?: () => void;
 }
 
 // Utility functions
@@ -60,6 +63,8 @@ export default function useKeyboardNavigation({
   onToggleActionsMenu,
   onCloseActionsMenu,
   onSetActionsMenuSelectedIndex,
+  isFirstRun,
+  onCompleteFirstRun,
 }: UseKeyboardNavigationProps) {
   // Execute primary action for a result
   const handleSelectResult = useCallback(
@@ -99,6 +104,22 @@ export default function useKeyboardNavigation({
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent): boolean => {
       e.stopPropagation();
+
+      // Handle first run - any meaningful key completes first run
+      if (isFirstRun && onCompleteFirstRun) {
+        if (
+          e.key !== 'Tab' &&
+          e.key !== 'Shift' &&
+          e.key !== 'Control' &&
+          e.key !== 'Alt' &&
+          e.key !== 'Meta'
+        ) {
+          e.preventDefault();
+          onCompleteFirstRun();
+          inputRef?.current?.focus();
+          return true;
+        }
+      }
 
       // Handle actions menu navigation
       if (isActionsMenuOpen) {
@@ -231,6 +252,9 @@ export default function useKeyboardNavigation({
       handleSelectResult,
       onToggleActionsMenu,
       onSelectIndex,
+      isFirstRun,
+      onCompleteFirstRun,
+      inputRef,
     ]
   );
 

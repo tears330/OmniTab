@@ -95,7 +95,7 @@ describe('ContentMessageBroker', () => {
           extensionId: 'test-ext',
           commandId: 'search',
           type: 'search',
-          payload: { query: 'query' },
+          payload: { query: 'query', withPrefix: false },
         },
       });
     });
@@ -121,6 +121,49 @@ describe('ContentMessageBroker', () => {
       await expect(
         broker.sendSearchRequest('test-ext', 'search', 'query')
       ).rejects.toThrow('Failed to send message');
+    });
+
+    it('should send search message with withPrefix parameter', async () => {
+      const expectedResponse: ExtensionResponse = {
+        success: true,
+        data: [
+          { id: 'result-1', title: 'Test Result', actions: [], type: 'test' },
+        ],
+      };
+
+      mockChrome.runtime.sendMessage.mockImplementation((message) => {
+        setTimeout(() => {
+          messageListener({
+            type: 'broker-response',
+            id: message.id,
+            response: expectedResponse,
+          });
+        }, 10);
+        return Promise.resolve();
+      });
+
+      const responsePromise = broker.sendSearchRequest(
+        'test-ext',
+        'search',
+        'query',
+        true
+      );
+
+      jest.advanceTimersByTime(20);
+
+      const response = await responsePromise;
+      expect(response).toEqual(expectedResponse);
+      expect(mockChrome.runtime.sendMessage).toHaveBeenCalledWith({
+        id: expect.any(String),
+        timestamp: expect.any(Number),
+        source: 'content',
+        message: {
+          extensionId: 'test-ext',
+          commandId: 'search',
+          type: 'search',
+          payload: { query: 'query', withPrefix: true },
+        },
+      });
     });
   });
 

@@ -91,17 +91,20 @@ describe('searchService', () => {
       expect(mockBroker.sendSearchRequest).toHaveBeenCalledWith(
         'tab',
         'search',
-        'github'
+        'github',
+        undefined
       );
       expect(mockBroker.sendSearchRequest).toHaveBeenCalledWith(
         'history',
         'search',
-        'github'
+        'github',
+        undefined
       );
       expect(mockBroker.sendSearchRequest).toHaveBeenCalledWith(
         'bookmark',
         'search',
-        'github'
+        'github',
+        undefined
       );
     });
 
@@ -150,7 +153,8 @@ describe('searchService', () => {
       expect(mockBroker.sendSearchRequest).toHaveBeenCalledWith(
         'tab',
         'search',
-        'test'
+        'test',
+        true
       );
     });
 
@@ -232,7 +236,8 @@ describe('searchService', () => {
       expect(mockBroker.sendSearchRequest).toHaveBeenCalledWith(
         'tab',
         'search',
-        'github'
+        'github',
+        true
       );
     });
 
@@ -275,7 +280,8 @@ describe('searchService', () => {
       expect(mockBroker.sendSearchRequest).toHaveBeenCalledWith(
         'tab',
         'search',
-        ''
+        '',
+        true
       );
     });
 
@@ -389,7 +395,8 @@ describe('searchService', () => {
       expect(mockBroker.sendSearchRequest).toHaveBeenCalledWith(
         expect.any(String),
         expect.any(String),
-        ''
+        '',
+        undefined
       );
     });
 

@@ -411,7 +411,8 @@ describe('searchUtils', () => {
       expect(mockBroker.sendSearchRequest).toHaveBeenCalledWith(
         'tab',
         'search',
-        'test query'
+        'test query',
+        undefined
       );
     });
 
@@ -506,6 +507,72 @@ describe('searchUtils', () => {
       );
 
       expect(result).toEqual([]);
+    });
+
+    it('should pass withPrefix parameter when provided', async () => {
+      const mockData = [
+        {
+          id: 'test-1',
+          title: 'Test',
+          description: 'Test description',
+          type: 'tab',
+          actions: [],
+        },
+      ];
+
+      mockBroker.sendSearchRequest.mockResolvedValue({
+        success: true,
+        data: mockData,
+      });
+
+      const result = await safeSearchRequest(
+        mockBroker,
+        'tab',
+        'search',
+        'test query',
+        true
+      );
+
+      expect(result).toEqual(mockData);
+      expect(mockBroker.sendSearchRequest).toHaveBeenCalledWith(
+        'tab',
+        'search',
+        'test query',
+        true
+      );
+    });
+
+    it('should handle withPrefix parameter as false', async () => {
+      const mockData = [
+        {
+          id: 'test-1',
+          title: 'Test',
+          description: 'Test description',
+          type: 'tab',
+          actions: [],
+        },
+      ];
+
+      mockBroker.sendSearchRequest.mockResolvedValue({
+        success: true,
+        data: mockData,
+      });
+
+      const result = await safeSearchRequest(
+        mockBroker,
+        'tab',
+        'search',
+        'test query',
+        false
+      );
+
+      expect(result).toEqual(mockData);
+      expect(mockBroker.sendSearchRequest).toHaveBeenCalledWith(
+        'tab',
+        'search',
+        'test query',
+        false
+      );
     });
   });
 });
