@@ -33,7 +33,6 @@ export default defineManifest({
     'favicon',
     'topSites',
     'storage',
-    'notifications',
     'tabGroups',
   ],
   host_permissions: [],
