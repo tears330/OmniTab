@@ -92,9 +92,8 @@ class TabExtension extends BaseExtension {
     },
     {
       id: TabCommandId.COPY_MARKDOWN,
-      name: 'Copy Current Tab as Markdown',
-      description:
-        'Copy the current active tab title and URL in markdown format',
+      name: 'Copy Markdown Link',
+      description: "Copies tab's title and URL in Markdown format.",
       alias: [...TAB_ALIASES.COPY_MARKDOWN],
       type: TabCommandType.ACTION,
     },

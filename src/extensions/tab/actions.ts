@@ -1,4 +1,8 @@
-import type { ExtensionResponse } from '@/types/extension';
+import type {
+  CopyToClipboardAction,
+  ExtensionResponse,
+  FrontendActionResponse,
+} from '@/types/extension';
 
 import { TAB_MESSAGES } from './constants';
 
@@ -521,7 +525,7 @@ export async function addTabToBookmarks(
  */
 export async function copyTabAsMarkdown(
   tabId: number
-): Promise<ExtensionResponse> {
+): Promise<FrontendActionResponse> {
   return new Promise((resolve) => {
     chrome.tabs.get(tabId, async (tab) => {
       if (chrome.runtime.lastError) {
@@ -540,59 +544,22 @@ export async function copyTabAsMarkdown(
         return;
       }
 
-      // Check if the tab URL is supported for content scripts
-      if (
-        tab.url.startsWith('chrome://') ||
-        tab.url.startsWith('chrome-extension://') ||
-        tab.url.startsWith('moz-extension://') ||
-        tab.url.startsWith('edge://')
-      ) {
-        resolve({
-          success: false,
-          error:
-            'Cannot copy from browser internal pages. Try a regular web page.',
-        });
-        return;
-      }
-
       // Create safe markdown format: [Title](URL)
       const markdownText = createSafeMarkdownLink(
         tab.title || 'Untitled',
         tab.url || ''
       );
 
-      try {
-        // Send message to content script to handle clipboard operation
-        await chrome.tabs.sendMessage(tabId, {
-          action: 'copy-to-clipboard',
-          payload: { text: markdownText },
-        });
+      // Return the action for the frontend to handle
+      const copyAction: CopyToClipboardAction = {
+        action: 'COPY_TO_CLIPBOARD',
+        text: markdownText,
+      };
 
-        resolve({
-          success: true,
-          data: { message: TAB_MESSAGES.MARKDOWN_COPIED },
-        });
-      } catch (error) {
-        // Handle specific error cases
-        const errorMessage =
-          error instanceof Error ? error.message : String(error);
-
-        if (
-          errorMessage.includes('Could not establish connection') ||
-          errorMessage.includes('Receiving end does not exist')
-        ) {
-          resolve({
-            success: false,
-            error:
-              'Content script not loaded. Please refresh the tab and try again.',
-          });
-        } else {
-          resolve({
-            success: false,
-            error: `${TAB_MESSAGES.MARKDOWN_COPY_FAILED}: ${errorMessage}`,
-          });
-        }
-      }
+      resolve({
+        success: true,
+        data: copyAction,
+      });
     });
   });
 }
@@ -600,7 +567,7 @@ export async function copyTabAsMarkdown(
 /**
  * Copy current active tab as markdown to clipboard
  */
-export async function copyCurrentTabAsMarkdown(): Promise<ExtensionResponse> {
+export async function copyCurrentTabAsMarkdown(): Promise<FrontendActionResponse> {
   const activeTab = await getCurrentActiveTab();
   if (!activeTab?.id) {
     return {

@@ -78,11 +78,30 @@ export interface ActionPayload {
   metadata?: Record<string, unknown>;
 }
 
-export interface ExtensionResponse<T = unknown> {
+// Base response type
+export interface BaseExtensionResponse {
   success: boolean;
-  data?: T;
   error?: string;
 }
+
+// Success response with data
+export interface ExtensionSuccessResponse<T = unknown>
+  extends BaseExtensionResponse {
+  success: true;
+  data?: T;
+}
+
+// Error response
+export interface ExtensionErrorResponse extends BaseExtensionResponse {
+  success: false;
+  error?: string; // Make error optional to match existing usage
+  data?: never;
+}
+
+// Union type for better type inference
+export type ExtensionResponse<T = unknown> =
+  | ExtensionSuccessResponse<T>
+  | ExtensionErrorResponse;
 
 // Frontend action types that extensions can return
 export interface QueryUpdateAction {
@@ -90,11 +109,17 @@ export interface QueryUpdateAction {
   query: string;
 }
 
-export type FrontendAction = QueryUpdateAction;
-
-export interface SearchResponse extends ExtensionResponse<SearchResult[]> {
-  data?: SearchResult[];
+export interface CopyToClipboardAction {
+  action: 'COPY_TO_CLIPBOARD';
+  text: string;
 }
+
+export type FrontendAction = QueryUpdateAction | CopyToClipboardAction;
+
+// Specific response type for actions that return frontend actions
+export type FrontendActionResponse = ExtensionResponse<FrontendAction>;
+
+export type SearchResponse = ExtensionResponse<SearchResult[]>;
 
 // State management types
 export interface OmniTabState {
