@@ -731,10 +731,6 @@ describe('Tab Extension Actions', () => {
   });
 
   describe('copyTabAsMarkdown', () => {
-    beforeEach(() => {
-      mockChrome.tabs.sendMessage.mockResolvedValue(undefined);
-    });
-
     it('should copy basic tab as markdown', async () => {
       const mockTab = {
         id: 123,
@@ -752,13 +748,12 @@ describe('Tab Extension Actions', () => {
         123,
         expect.any(Function)
       );
-      expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(123, {
-        action: 'copy-to-clipboard',
-        payload: { text: '[Test Page](https://example.com)' },
-      });
       expect(result).toEqual({
         success: true,
-        data: { message: TAB_MESSAGES.MARKDOWN_COPIED },
+        data: {
+          action: 'COPY_TO_CLIPBOARD',
+          text: '[Test Page](https://example.com)',
+        },
       });
     });
 
@@ -773,11 +768,14 @@ describe('Tab Extension Actions', () => {
         callback(mockTab);
       });
 
-      await copyTabAsMarkdown(123);
+      const result = await copyTabAsMarkdown(123);
 
-      expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(123, {
-        action: 'copy-to-clipboard',
-        payload: { text: '[Test \\[Info\\] Page](https://example.com)' },
+      expect(result).toEqual({
+        success: true,
+        data: {
+          action: 'COPY_TO_CLIPBOARD',
+          text: '[Test \\[Info\\] Page](https://example.com)',
+        },
       });
     });
 
@@ -792,11 +790,14 @@ describe('Tab Extension Actions', () => {
         callback(mockTab);
       });
 
-      await copyTabAsMarkdown(123);
+      const result = await copyTabAsMarkdown(123);
 
-      expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(123, {
-        action: 'copy-to-clipboard',
-        payload: { text: '[Test\\\\Path\\\\File](https://example.com)' },
+      expect(result).toEqual({
+        success: true,
+        data: {
+          action: 'COPY_TO_CLIPBOARD',
+          text: '[Test\\\\Path\\\\File](https://example.com)',
+        },
       });
     });
 
@@ -811,11 +812,14 @@ describe('Tab Extension Actions', () => {
         callback(mockTab);
       });
 
-      await copyTabAsMarkdown(123);
+      const result = await copyTabAsMarkdown(123);
 
-      expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(123, {
-        action: 'copy-to-clipboard',
-        payload: { text: '[Test New Line](https://example.com)' },
+      expect(result).toEqual({
+        success: true,
+        data: {
+          action: 'COPY_TO_CLIPBOARD',
+          text: '[Test New Line](https://example.com)',
+        },
       });
     });
 
@@ -830,11 +834,14 @@ describe('Tab Extension Actions', () => {
         callback(mockTab);
       });
 
-      await copyTabAsMarkdown(123);
+      const result = await copyTabAsMarkdown(123);
 
-      expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(123, {
-        action: 'copy-to-clipboard',
-        payload: { text: '[Untitled](https://example.com)' },
+      expect(result).toEqual({
+        success: true,
+        data: {
+          action: 'COPY_TO_CLIPBOARD',
+          text: '[Untitled](https://example.com)',
+        },
       });
     });
 
@@ -849,11 +856,14 @@ describe('Tab Extension Actions', () => {
         callback(mockTab);
       });
 
-      await copyTabAsMarkdown(123);
+      const result = await copyTabAsMarkdown(123);
 
-      expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(123, {
-        action: 'copy-to-clipboard',
-        payload: { text: '[Untitled](https://example.com)' },
+      expect(result).toEqual({
+        success: true,
+        data: {
+          action: 'COPY_TO_CLIPBOARD',
+          text: '[Untitled](https://example.com)',
+        },
       });
     });
 
@@ -868,11 +878,14 @@ describe('Tab Extension Actions', () => {
         callback(mockTab);
       });
 
-      await copyTabAsMarkdown(123);
+      const result = await copyTabAsMarkdown(123);
 
-      expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(123, {
-        action: 'copy-to-clipboard',
-        payload: { text: '[Test Page](<https://example.com/test(param)>)' },
+      expect(result).toEqual({
+        success: true,
+        data: {
+          action: 'COPY_TO_CLIPBOARD',
+          text: '[Test Page](<https://example.com/test(param)>)',
+        },
       });
     });
 
@@ -887,11 +900,14 @@ describe('Tab Extension Actions', () => {
         callback(mockTab);
       });
 
-      await copyTabAsMarkdown(123);
+      const result = await copyTabAsMarkdown(123);
 
-      expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(123, {
-        action: 'copy-to-clipboard',
-        payload: { text: '[Test Page](<https://example.com/test)>)' },
+      expect(result).toEqual({
+        success: true,
+        data: {
+          action: 'COPY_TO_CLIPBOARD',
+          text: '[Test Page](<https://example.com/test)>)',
+        },
       });
     });
 
@@ -906,11 +922,14 @@ describe('Tab Extension Actions', () => {
         callback(mockTab);
       });
 
-      await copyTabAsMarkdown(123);
+      const result = await copyTabAsMarkdown(123);
 
-      expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(123, {
-        action: 'copy-to-clipboard',
-        payload: { text: '[Test Page](https://example.com/test%20space)' },
+      expect(result).toEqual({
+        success: true,
+        data: {
+          action: 'COPY_TO_CLIPBOARD',
+          text: '[Test Page](https://example.com/test%20space)',
+        },
       });
     });
 
@@ -925,11 +944,12 @@ describe('Tab Extension Actions', () => {
         callback(mockTab);
       });
 
-      await copyTabAsMarkdown(123);
+      const result = await copyTabAsMarkdown(123);
 
-      expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(123, {
-        action: 'copy-to-clipboard',
-        payload: {
+      expect(result).toEqual({
+        success: true,
+        data: {
+          action: 'COPY_TO_CLIPBOARD',
           text: '[Test \\[Info\\] Multi\\\\Line](<https://example.com/test(param)%20space>)',
         },
       });
@@ -968,26 +988,69 @@ describe('Tab Extension Actions', () => {
       });
     });
 
-    it('should handle sendMessage failure', async () => {
+    it('should handle browser internal pages', async () => {
       const mockTab = {
         id: 123,
-        title: 'Test Page',
-        url: 'https://example.com',
+        title: 'Settings',
+        url: 'chrome://settings',
       };
 
       mockChrome.tabs.get.mockImplementation((_tabId, callback) => {
         callback(mockTab);
       });
 
-      mockChrome.tabs.sendMessage.mockRejectedValue(
-        new Error('Message send failed')
-      );
+      const result = await copyTabAsMarkdown(123);
+
+      expect(result).toEqual({
+        success: true,
+        data: {
+          action: 'COPY_TO_CLIPBOARD',
+          text: '[Settings](chrome://settings)',
+        },
+      });
+    });
+
+    it('should handle chrome-extension URLs', async () => {
+      const mockTab = {
+        id: 123,
+        title: 'Extension Page',
+        url: 'chrome-extension://abcdef/page.html',
+      };
+
+      mockChrome.tabs.get.mockImplementation((_tabId, callback) => {
+        callback(mockTab);
+      });
 
       const result = await copyTabAsMarkdown(123);
 
       expect(result).toEqual({
-        success: false,
-        error: `${TAB_MESSAGES.MARKDOWN_COPY_FAILED}: Message send failed`,
+        success: true,
+        data: {
+          action: 'COPY_TO_CLIPBOARD',
+          text: '[Extension Page](chrome-extension://abcdef/page.html)',
+        },
+      });
+    });
+
+    it('should handle edge:// URLs', async () => {
+      const mockTab = {
+        id: 123,
+        title: 'Edge Settings',
+        url: 'edge://settings',
+      };
+
+      mockChrome.tabs.get.mockImplementation((_tabId, callback) => {
+        callback(mockTab);
+      });
+
+      const result = await copyTabAsMarkdown(123);
+
+      expect(result).toEqual({
+        success: true,
+        data: {
+          action: 'COPY_TO_CLIPBOARD',
+          text: '[Edge Settings](edge://settings)',
+        },
       });
     });
   });
@@ -1007,8 +1070,6 @@ describe('Tab Extension Actions', () => {
         callback(mockTab);
       });
 
-      mockChrome.tabs.sendMessage.mockResolvedValue(undefined);
-
       const result = await copyCurrentTabAsMarkdown();
 
       expect(mockChrome.tabs.query).toHaveBeenCalledWith({
@@ -1018,12 +1079,33 @@ describe('Tab Extension Actions', () => {
 
       expect(result).toEqual({
         success: true,
-        data: { message: TAB_MESSAGES.MARKDOWN_COPIED },
+        data: {
+          action: 'COPY_TO_CLIPBOARD',
+          text: '[Current Tab](https://current.com)',
+        },
       });
     });
 
     it('should handle no active tab found', async () => {
       mockChrome.tabs.query.mockResolvedValue([]);
+
+      const result = await copyCurrentTabAsMarkdown();
+
+      expect(result).toEqual({
+        success: false,
+        error: 'No active tab found',
+      });
+    });
+
+    it('should handle active tab with no id', async () => {
+      const mockTab = {
+        id: undefined,
+        title: 'Current Tab',
+        url: 'https://current.com',
+        active: true,
+      };
+
+      mockChrome.tabs.query.mockResolvedValue([mockTab]);
 
       const result = await copyCurrentTabAsMarkdown();
 

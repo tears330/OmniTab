@@ -3,6 +3,7 @@ import type { Theme } from '@/types/settings';
 import { act, renderHook } from '@testing-library/react';
 
 import { getContentBroker, getPopupBroker } from '@/services/messageBroker';
+import copyToClipboard from '@/utils/clipboardUtils';
 
 import { useOmniTabStore } from '../omniTabStore';
 
@@ -52,6 +53,11 @@ jest.mock('@/utils/storeLogger', () => ({
   default: jest.fn(() => jest.fn()),
 }));
 
+jest.mock('@/utils/clipboardUtils', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+
 jest.mock('@/utils/windowUtils', () => ({
   detectWindowContext: jest.fn(() => 'content'),
   isPopupMode: jest.fn(() => false),
@@ -62,6 +68,9 @@ const mockGetContentBroker = getContentBroker as jest.MockedFunction<
 >;
 const mockGetPopupBroker = getPopupBroker as jest.MockedFunction<
   typeof getPopupBroker
+>;
+const mockCopyToClipboard = copyToClipboard as jest.MockedFunction<
+  typeof copyToClipboard
 >;
 
 // Get the global Chrome mock for test-specific setup
@@ -1018,6 +1027,162 @@ describe('useOmniTabStore', () => {
         });
 
         expect(result.current.availableCommands).toEqual([]);
+      });
+    });
+
+    describe('handleFrontendAction', () => {
+      beforeEach(() => {
+        jest.clearAllMocks();
+        mockCopyToClipboard.mockResolvedValue(undefined);
+      });
+
+      it('should handle UPDATE_QUERY action successfully', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+
+        const response = {
+          success: true,
+          data: {
+            action: 'UPDATE_QUERY',
+            query: 'new query text',
+          },
+        };
+
+        await act(async () => {
+          const handled = await result.current.handleFrontendAction(response);
+          expect(handled).toBe(true); // UPDATE_QUERY returns true to keep overlay open
+        });
+
+        expect(result.current.query).toBe('new query text');
+      });
+
+      it('should handle COPY_TO_CLIPBOARD action successfully', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+
+        const response = {
+          success: true,
+          data: {
+            action: 'COPY_TO_CLIPBOARD',
+            text: 'text to copy',
+          },
+        };
+
+        await act(async () => {
+          const handled = await result.current.handleFrontendAction(response);
+          expect(handled).toBe(false); // COPY_TO_CLIPBOARD returns false to close overlay
+        });
+
+        expect(mockCopyToClipboard).toHaveBeenCalledWith('text to copy');
+        expect(result.current.error).toBeUndefined();
+      });
+
+      it('should handle clipboard error and set error state', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+        const clipboardError = new Error('Clipboard access denied');
+        mockCopyToClipboard.mockRejectedValue(clipboardError);
+
+        const response = {
+          success: true,
+          data: {
+            action: 'COPY_TO_CLIPBOARD',
+            text: 'text to copy',
+          },
+        };
+
+        await act(async () => {
+          const handled = await result.current.handleFrontendAction(response);
+          expect(handled).toBe(false); // Should still return false even on error
+        });
+
+        expect(mockCopyToClipboard).toHaveBeenCalledWith('text to copy');
+        expect(result.current.error).toBe('Failed to copy to clipboard');
+      });
+
+      it('should return false for unsuccessful response', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+
+        const response = {
+          success: false,
+          error: 'Action failed',
+        };
+
+        await act(async () => {
+          const handled = await result.current.handleFrontendAction(response);
+          expect(handled).toBe(false);
+        });
+
+        expect(mockCopyToClipboard).not.toHaveBeenCalled();
+        expect(result.current.query).toBe(''); // Should remain unchanged
+      });
+
+      it('should return false for response without data', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+
+        const response = {
+          success: true,
+          // No data property
+        };
+
+        await act(async () => {
+          const handled = await result.current.handleFrontendAction(response);
+          expect(handled).toBe(false);
+        });
+
+        expect(mockCopyToClipboard).not.toHaveBeenCalled();
+      });
+
+      it('should return false for response with invalid data type', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+
+        const response = {
+          success: true,
+          data: 'invalid data type',
+        };
+
+        await act(async () => {
+          const handled = await result.current.handleFrontendAction(response);
+          expect(handled).toBe(false);
+        });
+
+        expect(mockCopyToClipboard).not.toHaveBeenCalled();
+      });
+
+      it('should return false for response without action property', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+
+        const response = {
+          success: true,
+          data: {
+            // Missing action property
+            text: 'some text',
+          },
+        };
+
+        await act(async () => {
+          const handled = await result.current.handleFrontendAction(response);
+          expect(handled).toBe(false);
+        });
+
+        expect(mockCopyToClipboard).not.toHaveBeenCalled();
+      });
+
+      it('should return false for unknown action type', async () => {
+        const { result } = renderHook(() => useOmniTabStore());
+
+        const response = {
+          success: true,
+          data: {
+            action: 'UNKNOWN_ACTION',
+            data: 'some data',
+          },
+        };
+
+        await act(async () => {
+          const handled = await result.current.handleFrontendAction(response);
+          expect(handled).toBe(false);
+        });
+
+        expect(mockCopyToClipboard).not.toHaveBeenCalled();
+        expect(result.current.query).toBe(''); // Should remain unchanged
       });
     });
   });

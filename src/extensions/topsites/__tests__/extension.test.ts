@@ -263,7 +263,7 @@ describe('TopSitesExtension', () => {
 
     it('should handle search action command', async () => {
       const mockResponse = {
-        success: true,
+        success: true as const,
         data: { actionId: 'search_ready' },
       };
 
@@ -281,7 +281,7 @@ describe('TopSitesExtension', () => {
 
     it('should handle result-based action with URL metadata', async () => {
       const mockResponse = {
-        success: true,
+        success: true as const,
         data: { actionId: 'opened', url: 'https://example.com' },
       };
 

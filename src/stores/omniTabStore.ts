@@ -12,6 +12,7 @@ import { create } from 'zustand';
 import { getContentBroker, getPopupBroker } from '@/services/messageBroker';
 import { performSearch as performSearchService } from '@/services/searchService';
 import { settingsBroker } from '@/services/settingsBroker';
+import copyToClipboard from '@/utils/clipboardUtils';
 import createStoreLogger from '@/utils/storeLogger';
 import { detectWindowContext, isPopupMode } from '@/utils/windowUtils';
 
@@ -61,6 +62,11 @@ interface OmniTabStore extends OmniTabState {
   executeAction: (resultId: string, actionId: string) => Promise<void>;
   loadCommands: () => Promise<void>;
   completeFirstRun: () => Promise<void>;
+  handleFrontendAction: (response: {
+    success: boolean;
+    data?: unknown;
+    error?: string;
+  }) => Promise<boolean>;
 }
 
 const initialState: OmniTabState = {
@@ -327,7 +333,12 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
           );
 
           if (response.success) {
-            get().close();
+            // Check if response contains a frontend action
+            const notCloseOverlay = await get().handleFrontendAction(response);
+            if (!notCloseOverlay) {
+              // Default behavior: close the overlay
+              get().close();
+            }
           } else {
             get().setError(response.error);
           }
@@ -353,21 +364,12 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
       );
 
       if (response.success) {
-        if (
-          response.data &&
-          typeof response.data === 'object' &&
-          'action' in response.data
-        ) {
-          const frontendAction = response.data as FrontendAction;
-
-          if (frontendAction.action === 'UPDATE_QUERY') {
-            get().setQuery(frontendAction.query);
-            return;
-          }
+        // Check if response contains a frontend action
+        const notCloseOverlay = await get().handleFrontendAction(response);
+        if (!notCloseOverlay) {
+          // Default behavior: close the overlay
+          get().close();
         }
-
-        // Default behavior: close the overlay
-        get().close();
       } else {
         get().setError(response.error);
       }
@@ -383,6 +385,40 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
     } catch (error) {
       // Fail silently - not critical
     }
+  },
+
+  handleFrontendAction: async (response: {
+    success: boolean;
+    data?: unknown;
+    error?: string;
+  }) => {
+    if (
+      !response.success ||
+      !response.data ||
+      typeof response.data !== 'object' ||
+      !('action' in response.data)
+    ) {
+      return false;
+    }
+
+    const frontendAction = response.data as FrontendAction;
+
+    if (frontendAction.action === 'UPDATE_QUERY') {
+      get().setQuery(frontendAction.query);
+      return true; // Keep overlay open for query updates
+    }
+
+    if (frontendAction.action === 'COPY_TO_CLIPBOARD') {
+      try {
+        await copyToClipboard(frontendAction.text);
+        return false;
+      } catch (error) {
+        get().setError('Failed to copy to clipboard');
+        return false;
+      }
+    }
+
+    return false;
   },
 }));
 
