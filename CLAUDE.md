@@ -36,7 +36,7 @@ src/extensions/
 ### Core Extensions
 
 - **CoreExtension** (`src/extensions/core/`) - System commands (help, reload) with modular structure
-- **TabExtension** (`src/extensions/tab/`) - Tab search, switch, close, duplicate management, and copy as markdown
+- **TabExtension** (`src/extensions/tab/`) - Tab search, switch, close, duplicate management
 - **HistoryExtension** (`src/extensions/history/`) - Browser history search
 - **BookmarkExtension** (`src/extensions/bookmark/`) - Bookmark search
 - **TopSitesExtension** (`src/extensions/topsites/`) - Search Chrome's most visited sites
@@ -251,7 +251,6 @@ OmniTab supports multiple navigation methods for maximum accessibility:
 
 - **Instant Search**: Results update as you type
 - **Category Filters**: Use prefixes like "tab", "history", "bookmark", "topsites"
-- **Copy Commands**: Use "cm", "copymd", or "markdown" to copy current active tab as markdown
 - **Fuzzy Matching**: Intelligent scoring with substring and starts-with matching
 - **Category Priority**: Tabs ranked higher than history, history higher than bookmarks, bookmarks higher than topsites
 - **Most Visited Sites**: Access Chrome's top sites for quick navigation
