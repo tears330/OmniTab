@@ -1,4 +1,3 @@
-/* eslint-disable dot-notation */
 import type {
   ActionPayload,
   Command,
@@ -9,7 +8,6 @@ import type {
 
 import { BaseExtension } from '../../../../apps/chrome-extension/src/services/extensionRegistry'
 import { getExtensionIconUrl } from '../../../../apps/chrome-extension/src/utils/urlUtils'
-
 import {
   addTabToBookmarks,
   closeAllDuplicates,
@@ -200,7 +198,10 @@ class TabExtension extends BaseExtension {
           // Handle tab-specific actions (switch, close)
           if (payload.resultId) {
             // Extract tab ID from result ID (format: "tab-123")
-            const tabId = Number.parseInt(payload.resultId.replace('tab-', ''), 10)
+            const tabId = Number.parseInt(
+              payload.resultId.replace('tab-', ''),
+              10,
+            )
 
             switch (payload.actionId) {
               case TabActionId.SWITCH:
