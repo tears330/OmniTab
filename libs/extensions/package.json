@@ -1,0 +1,8 @@
+{
+  "name": "@omnitab/extensions",
+  "version": "0.0.1",
+  "type": "commonjs",
+  "dependencies": {
+    "tslib": "^2.6.0"
+  }
+}

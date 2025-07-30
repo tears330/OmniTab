@@ -39,14 +39,14 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run ESLint
-        run: pnpm lint
+        run: pnpm nx lint chrome-extension
         continue-on-error: true
 
       - name: Run type checking
-        run: pnpm exec tsc --noEmit
+        run: npx tsc --noEmit --project apps/chrome-extension/tsconfig.json
 
       - name: Run tests with coverage
-        run: pnpm test:coverage
+        run: pnpm nx test chrome-extension --coverage
         env:
           CI: true
 
@@ -54,24 +54,24 @@ jobs:
         if: matrix.node-version == '20.x'
         uses: codecov/codecov-action@v4
         with:
-          file: ./coverage/lcov.info
+          file: ./coverage/apps/chrome-extension/lcov.info
           flags: unittests
           name: codecov-umbrella
           fail_ci_if_error: false
 
       - name: Build for production
-        run: pnpm build
+        run: pnpm nx build chrome-extension
 
       - name: Check bundle size
         run: |
           echo "## Bundle Size Report" >> $GITHUB_STEP_SUMMARY
           echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-          du -sh dist/ >> $GITHUB_STEP_SUMMARY
+          du -sh dist/apps/chrome-extension/ >> $GITHUB_STEP_SUMMARY
           echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Detailed breakdown:" >> $GITHUB_STEP_SUMMARY
           echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-          find dist/ -type f -name "*.js" -o -name "*.css" | xargs ls -lh >> $GITHUB_STEP_SUMMARY
+          find dist/apps/chrome-extension/ -type f -name "*.js" -o -name "*.css" | xargs ls -lh >> $GITHUB_STEP_SUMMARY
           echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
 
       - name: Upload build artifacts
@@ -79,7 +79,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: extension-build
-          path: dist/
+          path: dist/apps/chrome-extension/
           retention-days: 7
 
       - name: Generate test report
@@ -126,8 +126,8 @@ jobs:
 
       - name: Run ESLint with JSON output
         run: |
-          pnpm lint --format json --output-file eslint-report.json || true
-          pnpm lint --format unix || true
+          pnpm nx lint chrome-extension --format json --output-file eslint-report.json || true
+          pnpm nx lint chrome-extension --format unix || true
 
       - name: Comment ESLint results on PR
         if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository

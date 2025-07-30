@@ -33,13 +33,13 @@ jobs:
         run: pnpm install --frozen-lockfile
         
       - name: Run linting
-        run: pnpm lint
+        run: pnpm nx lint chrome-extension
         
       - name: Run type checking
-        run: pnpm exec tsc --noEmit
+        run: npx tsc --noEmit --project apps/chrome-extension/tsconfig.json
         
       - name: Run tests with coverage
-        run: pnpm test:coverage
+        run: pnpm nx test chrome-extension --coverage
         
       - name: Upload coverage
         uses: actions/upload-artifact@v4
@@ -72,16 +72,16 @@ jobs:
         run: pnpm install --frozen-lockfile
         
       - name: Build extension
-        run: pnpm build
+        run: pnpm nx build chrome-extension
         
       - name: Validate build output
         run: |
           echo "## Build Validation" >> $GITHUB_STEP_SUMMARY
-          if [ -f dist/manifest.json ]; then
+          if [ -f dist/apps/chrome-extension/manifest.json ]; then
             echo "✅ Manifest file generated successfully" >> $GITHUB_STEP_SUMMARY
             echo "### Manifest Content:" >> $GITHUB_STEP_SUMMARY
             echo "\`\`\`json" >> $GITHUB_STEP_SUMMARY
-            cat dist/manifest.json >> $GITHUB_STEP_SUMMARY
+            cat dist/apps/chrome-extension/manifest.json >> $GITHUB_STEP_SUMMARY
             echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
           else
             echo "❌ Manifest file not found" >> $GITHUB_STEP_SUMMARY
@@ -90,9 +90,9 @@ jobs:
           
           echo "### Build Size Analysis:" >> $GITHUB_STEP_SUMMARY
           echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-          du -sh dist/ >> $GITHUB_STEP_SUMMARY
+          du -sh dist/apps/chrome-extension/ >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          find dist/ -type f -name "*.js" -o -name "*.css" | head -10 | xargs ls -lh >> $GITHUB_STEP_SUMMARY
+          find dist/apps/chrome-extension/ -type f -name "*.js" -o -name "*.css" | head -10 | xargs ls -lh >> $GITHUB_STEP_SUMMARY
           echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
 
       - name: Download coverage report
@@ -103,9 +103,9 @@ jobs:
 
       - name: Create extension archive
         run: |
-          cd dist
-          zip -r ../omnitab-extension.zip .
-          cd ..
+          cd dist/apps/chrome-extension
+          zip -r ../../../omnitab-extension.zip .
+          cd ../../..
           
           # Also create a ZIP with coverage report
           zip -r omnitab-with-coverage.zip coverage/ README.md
@@ -138,7 +138,7 @@ jobs:
           - **Build date:** $(date -u +"%Y-%m-%d %H:%M:%S UTC")
           - **Node.js version:** $(node --version)
           - **Package manager:** pnpm $(pnpm --version)
-          - **Extension size:** $(du -sh dist/ | cut -f1)
+          - **Extension size:** $(du -sh dist/apps/chrome-extension/ | cut -f1)
           
           ### 📊 Test Coverage
           Coverage report included in \`omnitab-with-coverage.zip\` for detailed analysis.

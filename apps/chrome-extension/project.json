@@ -1,0 +1,66 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "chrome-extension",
+  "sourceRoot": "apps/chrome-extension/src",
+  "projectType": "application",
+  "tags": [],
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/dist/apps/chrome-extension"],
+      "defaultConfiguration": "production",
+      "options": {
+        "command": "vite build",
+        "cwd": "apps/chrome-extension"
+      },
+      "configurations": {
+        "development": {
+          "command": "vite build --mode development",
+          "cwd": "apps/chrome-extension"
+        },
+        "production": {
+          "command": "vite build --mode production",
+          "cwd": "apps/chrome-extension"
+        }
+      }
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "defaultConfiguration": "development",
+      "options": {
+        "command": "vite",
+        "cwd": "apps/chrome-extension"
+      }
+    },
+    "preview": {
+      "executor": "@nx/vite:preview-server",
+      "defaultConfiguration": "development",
+      "options": {
+        "buildTarget": "chrome-extension:build"
+      },
+      "configurations": {
+        "development": {
+          "buildTarget": "extension:build:development"
+        },
+        "production": {
+          "buildTarget": "extension:build:production"
+        }
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/coverage/apps/chrome-extension"],
+      "options": {
+        "command": "jest",
+        "cwd": "apps/chrome-extension"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "eslint \"src/**/*.{ts,tsx,js,jsx}\" --max-warnings 0",
+        "cwd": "apps/chrome-extension"
+      }
+    }
+  }
+}

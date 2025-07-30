@@ -1,0 +1,8 @@
+{
+  "name": "@omnitab/chrome-extension",
+  "displayName": "OmniTab",
+  "description": "Spotlight for your browser - Instantly search, switch, and manage tabs with a keyboard-first command palette.",
+  "version": "0.8.1",
+  "private": true,
+  "type": "module"
+}
