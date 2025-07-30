@@ -1,12 +1,14 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "outDir": "../../dist/out-tsc",
     "types": ["jest", "node", "chrome"],
     "strict": false,
     "noImplicitAny": false,
     "noImplicitOverride": false,
-    "suppressImplicitAnyIndexErrors": true
+    "outDir": "../../dist/out-tsc",
+    "suppressImplicitAnyIndexErrors": true,
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true
   },
   "include": [
     "**/*.test.ts",
