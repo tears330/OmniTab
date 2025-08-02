@@ -4,7 +4,6 @@
 import type { SearchResult } from '../types/extension'
 
 import { useOmniTabStore } from '../stores/omniTabStore'
-
 import ActionsMenu from './ActionsMenu'
 import KeyboardShortcut from './KeyboardShortcut'
 
