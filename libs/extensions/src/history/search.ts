@@ -3,7 +3,6 @@ import type { SearchResult } from '../../../../apps/chrome-extension/src/types/e
 import Fuse from 'fuse.js'
 
 import { getFaviconUrl } from '../../../../apps/chrome-extension/src/utils/urlUtils'
-
 import {
   HISTORY_LIMITS,
   HistoryActionId,
@@ -56,7 +55,8 @@ export async function searchHistory(
           { name: 'title', weight: 2 }, // Title is most important
           { name: 'url', weight: 1 }, // URL is secondary
         ],
-        threshold: 0.3, // Stricter matching for history
+        isCaseSensitive: false,
+        threshold: 0.5, // More lenient matching for history
         distance: 100,
         minMatchCharLength: 1,
         includeScore: true,

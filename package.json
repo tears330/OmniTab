@@ -17,6 +17,9 @@
     "test": "nx test chrome-extension",
     "test:watch": "nx test chrome-extension --watch",
     "test:coverage": "nx test chrome-extension --coverage",
+    "website:dev": "nx dev website",
+    "website:build": "nx build website",
+    "website:preview": "nx preview website",
     "affected:build": "nx affected --target=build",
     "affected:test": "nx affected --target=test",
     "affected:lint": "nx affected --target=lint",
@@ -25,6 +28,9 @@
     "prepare": "husky install"
   },
   "dependencies": {
+    "@fortawesome/fontawesome-svg-core": "^7.0.0",
+    "@fortawesome/free-brands-svg-icons": "^7.0.0",
+    "@fortawesome/react-fontawesome": "^0.2.3",
     "es-toolkit": "^1.39.7",
     "fuse.js": "^7.1.0",
     "react": "^19.1.0",

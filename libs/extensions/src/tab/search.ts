@@ -3,7 +3,6 @@ import type { SearchResult } from '../../../../apps/chrome-extension/src/types/e
 import Fuse from 'fuse.js'
 
 import { getFaviconUrl } from '../../../../apps/chrome-extension/src/utils/urlUtils'
-
 import {
   TabActionId,
   TabActionLabel,
@@ -43,7 +42,8 @@ export async function searchTabs(query: string): Promise<chrome.tabs.Tab[]> {
           { name: 'title', weight: 2 }, // Title is most important
           { name: 'url', weight: 1 }, // URL is secondary
         ],
-        threshold: 0.4, // More strict matching for tabs
+        isCaseSensitive: false,
+        threshold: 0.5, // More lenient matching for tabs
         distance: 100,
         minMatchCharLength: 1,
         includeScore: true,

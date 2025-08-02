@@ -7,8 +7,10 @@ import type { IFuseOptions } from 'fuse.js'
 import type { SearchResult } from '../../../../apps/chrome-extension/src/types/extension'
 import Fuse from 'fuse.js'
 
-import { getDomain, getFaviconUrl } from '../../../../apps/chrome-extension/src/utils/urlUtils'
-
+import {
+  getDomain,
+  getFaviconUrl,
+} from '../../../../apps/chrome-extension/src/utils/urlUtils'
 import {
   TOPSITES_CONFIG,
   TopSitesActionId,
@@ -87,7 +89,8 @@ export function filterTopSites(
       { name: 'title', weight: 2 }, // Title is most important
       { name: 'url', weight: 1 }, // URL is secondary
     ],
-    threshold: 0.4, // Moderate matching for top sites
+    isCaseSensitive: false,
+    threshold: 0.5, // More lenient matching for top sites
     distance: 100,
     minMatchCharLength: 1,
     includeScore: true,

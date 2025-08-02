@@ -1,9 +1,11 @@
 import type { IFuseOptions } from 'fuse.js'
-import type { Command, SearchResult } from '../../../../apps/chrome-extension/src/types/extension'
+import type {
+  Command,
+  SearchResult,
+} from '../../../../apps/chrome-extension/src/types/extension'
 import Fuse from 'fuse.js'
 
 import { buildCommandId } from '../../../../apps/chrome-extension/src/utils/searchUtils'
-
 import {
   ActionLabel,
   ActionShortcut,
@@ -52,7 +54,8 @@ export function searchCommands(
       { name: 'description', weight: 1 }, // Description is secondary
       { name: 'alias', weight: 2 }, // Aliases are important for quick access
     ],
-    threshold: 0.3, // Stricter matching for commands
+    isCaseSensitive: false,
+    threshold: 0.5, // More lenient matching for commands
     distance: 100,
     minMatchCharLength: 1,
     includeScore: true,
