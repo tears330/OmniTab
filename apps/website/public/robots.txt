@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+
+# Sitemap
+Sitemap: https://omnitab.app/sitemap.xml
+
+# Block access to potential sensitive files
+Disallow: /api/
+Disallow: /*.json$
+Disallow: /admin/
+Disallow: /private/
