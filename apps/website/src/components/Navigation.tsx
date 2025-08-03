@@ -22,20 +22,21 @@ const Navigation: React.FC = () => {
           : 'bg-transparent'
       }`}
     >
-      <div className="container mx-auto max-w-7xl px-6 py-5 flex items-center justify-between">
-        {/* Clean logo section */}
-        <div className="flex items-center space-x-3 group cursor-pointer animate-slideInLeft">
+      <div className="container mx-auto max-w-7xl px-4 sm:px-6 py-4 sm:py-5 flex items-center justify-between">
+        {/* Clean logo section - optimized for mobile */}
+        <div className="flex items-center space-x-2 sm:space-x-3 group cursor-pointer animate-slideInLeft">
           <Logo
-            size={36}
-            className="transition-transform duration-200 group-hover:scale-105"
+            size={32}
+            className="sm:w-9 sm:h-9 transition-transform duration-200 group-hover:scale-105"
           />
-          <span className="text-white font-bold text-xl tracking-tight">OmniTab</span>
+          <span className="text-white font-bold text-lg sm:text-xl tracking-tight">OmniTab</span>
         </div>
 
-        {/* Consistent CTA button */}
+        {/* Mobile-optimized CTA button */}
         <CTAButton 
           variant="primary" 
-          className="animate-fadeInDown"
+          className="animate-fadeInDown text-xs sm:text-sm"
+          text="Add to Chrome"
         />
       </div>
     </nav>

@@ -27,10 +27,10 @@ const CTAButton: React.FC<CTAButtonProps> = ({
   rel = 'noopener noreferrer',
 }) => {
   const variantClasses = {
-    primary: 'relative inline-flex items-center bg-white text-gray-900 px-6 py-2.5 rounded-xl font-bold text-sm hover:bg-white/90 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5',
-    secondary: 'relative inline-flex items-center bg-white/10 text-white border border-white/20 px-6 py-2.5 rounded-xl font-bold text-sm hover:bg-white/20 transition-all duration-200 backdrop-blur-sm',
-    hero: 'hover:shadow-3xl relative inline-flex transform items-center rounded-xl bg-white px-8 py-4 text-lg font-bold text-gray-900 shadow-2xl transition-all duration-200 hover:-translate-y-1 hover:bg-white/90',
-    final: 'relative inline-flex items-center gap-3 bg-white text-gray-900 px-10 py-5 rounded-xl font-bold text-xl hover:bg-white/90 transition-all duration-200 shadow-2xl hover:shadow-3xl transform hover:scale-105'
+    primary: 'relative inline-flex items-center bg-white text-gray-900 px-4 sm:px-6 py-3 sm:py-2.5 rounded-xl font-bold text-sm hover:bg-white/90 transition-all duration-200 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 min-h-[44px] touch-manipulation',
+    secondary: 'relative inline-flex items-center bg-white/10 text-white border border-white/20 px-4 sm:px-6 py-3 sm:py-2.5 rounded-xl font-bold text-sm hover:bg-white/20 transition-all duration-200 backdrop-blur-sm min-h-[44px] touch-manipulation',
+    hero: 'hover:shadow-3xl relative inline-flex transform items-center rounded-xl bg-white px-6 sm:px-8 py-4 text-lg font-bold text-gray-900 shadow-2xl transition-all duration-200 hover:-translate-y-1 hover:bg-white/90 min-h-[48px] touch-manipulation',
+    final: 'relative inline-flex items-center gap-3 bg-white text-gray-900 px-8 sm:px-10 py-4 sm:py-5 rounded-xl font-bold text-lg sm:text-xl hover:bg-white/90 transition-all duration-200 shadow-2xl hover:shadow-3xl transform hover:scale-105 min-h-[56px] touch-manipulation'
   }
 
   const wrapperClasses = {

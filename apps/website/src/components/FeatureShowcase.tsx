@@ -92,34 +92,34 @@ const FeatureShowcase: React.FC = () => {
   }, [])
 
   return (
-    <section className="py-32 relative">
-      <div className="container mx-auto max-w-7xl px-6">
+    <section className="py-16 sm:py-24 lg:py-32 relative">
+      <div className="container mx-auto max-w-7xl px-4 sm:px-6">
         {features.map((feature, featureIndex) => (
           <div
             key={`feature-${featureIndex}`}
-            className={`flex flex-col lg:flex-row items-center gap-16 ${
-              featureIndex < features.length - 1 ? 'mb-40' : ''
+            className={`flex flex-col lg:flex-row items-center gap-8 sm:gap-12 lg:gap-16 ${
+              featureIndex < features.length - 1 ? 'mb-20 sm:mb-32 lg:mb-40' : ''
             } ${
               featureIndex % 2 === 1 ? 'lg:flex-row-reverse' : ''
             }`}
           >
-            {/* Text content */}
-            <div className="flex-1 max-w-xl">
+            {/* Mobile-optimized text content */}
+            <div className="flex-1 max-w-xl text-center lg:text-left">
               <div className="relative">
-                <h2 className="text-4xl md:text-5xl font-black text-white mb-6 leading-none">
+                <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-white mb-4 sm:mb-6 leading-tight sm:leading-none">
                   {feature.title}
                 </h2>
 
-                <p className="text-lg text-white/60 font-light leading-relaxed">
+                <p className="text-base sm:text-lg text-white/60 font-light leading-relaxed">
                   {feature.description}
                 </p>
               </div>
             </div>
 
-            {/* Image container */}
-            <div className="flex-1 relative group">
-              {/* Subtle gradient background on hover */}
-              <div className="absolute -inset-4 bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-pink-500/10 blur-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
+            {/* Mobile-optimized image container */}
+            <div className="flex-1 relative group w-full">
+              {/* Mobile-friendly gradient background */}
+              <div className="absolute -inset-2 sm:-inset-4 bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-pink-500/10 blur-xl sm:blur-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-700"></div>
 
               {/* Browser mockup for first feature only */}
               {featureIndex === 0
