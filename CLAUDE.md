@@ -9,41 +9,51 @@ OmniTab is a keyboard-first Chrome extension that provides a Spotlight-like inte
 ### Tech Stack
 
 - **Monorepo**: Nx for build caching and task orchestration
-- **Build**: Vite with CRXJS plugin
+- **Extension Build**: Vite with CRXJS plugin
+- **Website Build**: Astro with React integration
 - **Frontend**: React 19.1 + TypeScript (strict mode)
 - **State**: Zustand for global state management
 - **Styling**: Tailwind CSS + DaisyUI (`darkMode: ['class', '[data-theme="dark"]']`)
 - **Testing**: Jest + React Testing Library
 - **Linting**: ESLint with @antfu/eslint-config
 - **Utilities**: es-toolkit (prefer over lodash)
+- **Icons**: FontAwesome for website icons
 
 ### Project Structure
 
 ```
 omnitab/
-├── apps/chrome-extension/ # Chrome extension
-│   ├── src/
-│   │   ├── background/    # Service worker
-│   │   ├── content/       # Content scripts
-│   │   ├── popup/         # Extension popup
-│   │   ├── options/       # Settings page
-│   │   ├── onboarding/    # Welcome flow
-│   │   ├── services/      # Core services
-│   │   ├── stores/        # Zustand stores
-│   │   ├── components/    # React components
-│   │   ├── hooks/         # Custom hooks
-│   │   ├── utils/         # Utilities
-│   │   └── types/         # TypeScript types
-│   └── dist/              # Build output
-├── libs/
-│   ├── extensions/        # Modular extensions library
+├── apps/
+│   ├── chrome-extension/  # Chrome extension
 │   │   ├── src/
-│   │   │   ├── core/      # System commands
-│   │   │   ├── tab/       # Tab management
-│   │   │   ├── history/   # Browser history
-│   │   │   ├── bookmark/  # Bookmarks
-│   │   │   └── topsites/  # Most visited sites
-│   │   └── package.json   # @omnitab/extensions
+│   │   │   ├── background/    # Service worker
+│   │   │   ├── content/       # Content scripts
+│   │   │   ├── popup/         # Extension popup
+│   │   │   ├── options/       # Settings page
+│   │   │   ├── onboarding/    # Welcome flow
+│   │   │   ├── services/      # Core services
+│   │   │   ├── stores/        # Zustand stores
+│   │   │   ├── components/    # React components
+│   │   │   ├── hooks/         # Custom hooks
+│   │   │   ├── utils/         # Utilities
+│   │   │   └── types/         # TypeScript types
+│   │   └── dist/              # Build output
+│   └── website/           # Marketing website
+│       ├── src/
+│       │   ├── components/    # React + Astro components
+│       │   ├── pages/         # Astro pages
+│       │   ├── config/        # Site configuration
+│       │   └── utils/         # Utilities
+│       └── public/            # Static assets
+├── libs/
+│   └── extensions/        # Modular extensions library
+│       ├── src/
+│       │   ├── core/      # System commands
+│       │   ├── tab/       # Tab management
+│       │   ├── history/   # Browser history
+│       │   ├── bookmark/  # Bookmarks
+│       │   └── topsites/  # Most visited sites
+│       └── package.json   # @omnitab/extensions
 └── nx.json                # Nx configuration
 ```
 
@@ -95,30 +105,46 @@ return {
     action: 'COPY_TO_CLIPBOARD',
     text: markdownText,
   },
-}
+};
 
 // Frontend executes action
-handleFrontendAction(action) // Returns whether to keep overlay open
+handleFrontendAction(action); // Returns whether to keep overlay open
 ```
 
 ## Development Commands
 
 ```bash
-# Development
-pnpm dev              # Hot reload development
-pnpm lint             # Run ESLint
-pnpm test             # Run tests
-pnpm test:watch       # Watch mode
-pnpm test:coverage    # Coverage report
+# Development (All Projects)
+pnpm dev              # Run extension and website in parallel
+pnpm build            # Build all projects
+pnpm lint             # Lint all projects
+pnpm test             # Test all projects
+pnpm test:watch       # Watch mode for all tests
+pnpm test:coverage    # Coverage report for all projects
 
-# Production
-pnpm build            # Build extension
-pnpm preview          # Preview build
+# Chrome Extension
+pnpm dev:extension    # Hot reload extension development
+pnpm build:extension  # Build extension
+pnpm lint:extension   # Lint extension
+pnpm test:extension   # Test extension
+pnpm preview:extension # Preview extension build
+
+# Website
+pnpm dev:website      # Start website dev server
+pnpm build:website    # Build website
+pnpm lint:website     # Lint website
+pnpm preview:website  # Preview website build
+
+# Libraries
+pnpm build:libs       # Build extensions library
+pnpm lint:libs        # Lint extensions library
+pnpm test:libs        # Test extensions library
 
 # Nx Commands
-pnpm nx graph         # View dependency graph
+pnpm graph            # View dependency graph
 pnpm affected:build   # Build affected projects
 pnpm affected:test    # Test affected projects
+pnpm affected:lint    # Lint affected projects
 ```
 
 ## Code Style Guide
@@ -160,6 +186,9 @@ Using @antfu/eslint-config with flat config:
 
 - **Command Parsing**: `parseCommand()` extracts command and search term
 - **Fuzzy Matching**: Fuse.js with intelligent scoring
+  - Case-insensitive search (`isCaseSensitive: false`)
+  - Threshold: 0.5 for lenient matching
+  - Minimum match character length: 1
 - **Category Filters**: Prefixes like "tab", "history", "bookmark"
 - **Priority**: Tabs > History > Bookmarks > Top Sites
 
@@ -168,17 +197,17 @@ Using @antfu/eslint-config with flat config:
 Backend (service worker):
 
 ```typescript
-import { settingsService } from '@/services/settingsService'
+import { settingsService } from '@/services/settingsService';
 
-const settings = await settingsService.getSettings()
+const settings = await settingsService.getSettings();
 ```
 
 Frontend (content/options):
 
 ```typescript
-import { useSettings } from '@/hooks/useSettings'
+import { useSettings } from '@/hooks/useSettings';
 
-const { settings, updateTheme } = useSettings()
+const { settings, updateTheme } = useSettings();
 ```
 
 ### Popup Mode
@@ -211,6 +240,14 @@ const { settings, updateTheme } = useSettings()
 - Permissions: tabs, history, bookmarks, favicon, topSites, storage
 - Web accessible resources for fonts and icons
 - Shadow DOM for style isolation in content scripts
+
+### Website Specifics
+
+- Astro framework with React components
+- Static site generation for optimal performance
+- Tailwind CSS v4 with custom animations
+- FontAwesome icons for UI elements
+- Responsive design with mobile-first approach
 
 ### Performance Optimizations
 
