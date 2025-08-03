@@ -6,11 +6,22 @@
   "targets": {
     "build": {
       "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/dist/apps/website"],
+      "defaultConfiguration": "production",
       "options": {
         "command": "astro build",
         "cwd": "apps/website"
       },
-      "outputs": ["{projectRoot}/dist"]
+      "configurations": {
+        "development": {
+          "command": "astro build --mode development",
+          "cwd": "apps/website"
+        },
+        "production": {
+          "command": "astro build",
+          "cwd": "apps/website"
+        }
+      }
     },
     "dev": {
       "executor": "nx:run-commands",
@@ -34,5 +45,5 @@
       }
     }
   },
-  "tags": ["type:app", "scope:website"]
+  "tags": []
 }
