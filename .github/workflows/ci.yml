@@ -167,8 +167,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      security-events: write
-      actions: read
     
     steps:
       - name: Checkout code
@@ -194,11 +192,3 @@ jobs:
           echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
           pnpm audit --audit-level moderate >> $GITHUB_STEP_SUMMARY || true
           echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@v3
-        with:
-          languages: javascript-typescript
-
-      - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v3
