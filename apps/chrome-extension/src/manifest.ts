@@ -6,7 +6,7 @@ const isDev = process.env.NODE_ENV === 'development'
 
 export default defineManifest({
   manifest_version: 3,
-  name: `${packageData.displayName || packageData.name} - Ultimate Launcher for Browser${
+  name: `${packageData.displayName || packageData.name}${
     isDev ? ` ➡️ Dev` : ''
   }`,
   short_name: 'OmniTab',

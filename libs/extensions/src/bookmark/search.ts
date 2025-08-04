@@ -54,7 +54,7 @@ export async function searchBookmarks(
           { name: 'url', weight: 1 }, // URL is secondary
         ],
         isCaseSensitive: false,
-        threshold: 0.3, // Balanced matching for bookmarks
+        threshold: 0.5, // More lenient matching for partial words
         distance: 100,
         minMatchCharLength: 1,
         includeScore: true,

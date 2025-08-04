@@ -55,7 +55,7 @@ export function searchCommands(
       { name: 'alias', weight: 2 }, // Aliases are important for quick access
     ],
     isCaseSensitive: false,
-    threshold: 0.3, // Balanced matching for commands
+    threshold: 0.5, // More lenient matching for commands
     distance: 100,
     minMatchCharLength: 1,
     includeScore: true,
