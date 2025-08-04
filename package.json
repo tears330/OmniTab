@@ -2,7 +2,7 @@
   "name": "omnitab",
   "displayName": "OmniTab - Intelligent Command Center",
   "type": "module",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "description": "Find, manage, and automate your browser with the speed of thought. A workflow designed for focus.",
   "engines": {
