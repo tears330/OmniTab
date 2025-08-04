@@ -90,12 +90,7 @@ export default function StatusBar({
             return (
               <>
                 {resultCount > 0 && (
-                  <span>
-                    {selectedIndex + 1}
-                    {' '}
-                    of
-                    {resultCount}
-                  </span>
+                  <span>{`${selectedIndex + 1} of ${resultCount}`}</span>
                 )}
                 {activeCommand && (
                   <>
