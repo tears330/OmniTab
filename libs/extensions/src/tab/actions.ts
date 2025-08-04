@@ -579,3 +579,67 @@ export async function copyCurrentTabAsMarkdown(): Promise<FrontendActionResponse
 
   return copyTabAsMarkdown(activeTab.id)
 }
+
+/**
+ * Ungroup all tab groups in the current window
+ */
+export async function ungroupAllTabs(): Promise<ExtensionResponse> {
+  // Check if tab groups API is available
+  if (!chrome.tabGroups) {
+    return {
+      success: false,
+      error: TAB_MESSAGES.TAB_GROUPS_NOT_SUPPORTED,
+    }
+  }
+
+  return new Promise((resolve) => {
+    chrome.tabs.query({ currentWindow: true }, async (tabs) => {
+      // Find all tabs that are in groups
+      const groupedTabs = tabs.filter(
+        tab => tab.groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE,
+      )
+
+      if (groupedTabs.length === 0) {
+        resolve({
+          success: true,
+          data: { message: TAB_MESSAGES.NO_GROUPS_TO_UNGROUP },
+        })
+        return
+      }
+
+      // Get unique group IDs to count how many groups we're ungrouping
+      const uniqueGroupIds = new Set(groupedTabs.map(tab => tab.groupId))
+      const groupCount = uniqueGroupIds.size
+
+      // Ungroup all tabs
+      const tabIds = groupedTabs
+        .map(tab => tab.id)
+        .filter((id): id is number => id !== undefined)
+
+      if (tabIds.length === 0) {
+        resolve({
+          success: true,
+          data: { message: TAB_MESSAGES.NO_GROUPS_TO_UNGROUP },
+        })
+        return
+      }
+
+      try {
+        await chrome.tabs.ungroup(tabIds)
+        resolve({
+          success: true,
+          data: {
+            message: TAB_MESSAGES.GROUPS_UNGROUPED(groupCount),
+          },
+        })
+      }
+      catch (error) {
+        resolve({
+          success: false,
+          error:
+            error instanceof Error ? error.message : 'Failed to ungroup tabs',
+        })
+      }
+    })
+  })
+}

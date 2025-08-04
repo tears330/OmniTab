@@ -232,19 +232,42 @@ describe('urlUtils', () => {
   })
 
   describe('truncateUrl', () => {
-    it('should return URL without protocol if shorter than maxLength', () => {
+    it('should return URL without protocol for regular URLs if shorter than maxLength', () => {
       expect(truncateUrl('https://example.com', 50)).toBe('example.com')
       expect(truncateUrl('https://short.url/path', 50)).toBe('short.url/path')
     })
 
-    it('should remove protocol and show full URL if it fits', () => {
+    it('should remove protocol for regular URLs and show full URL if it fits', () => {
       const url = 'https://example.com/short/path'
-      // Protocol should be removed automatically
+      // Protocol should be removed automatically for regular URLs
       expect(truncateUrl(url, 50)).toBe('example.com/short/path')
       expect(truncateUrl(url, 22)).toBe('example.com/short/path')
     })
 
-    it('should truncate long URLs with ellipsis in the middle', () => {
+    it('should keep protocol for Chrome internal URLs', () => {
+      expect(truncateUrl('chrome://settings', 50)).toBe('chrome://settings')
+      expect(truncateUrl('chrome-extension://abc123/page.html', 50)).toBe(
+        'chrome-extension://abc123/page.html',
+      )
+      expect(
+        truncateUrl('chrome-devtools://devtools/bundled/inspector.html', 60),
+      ).toBe('chrome-devtools://devtools/bundled/inspector.html')
+      expect(truncateUrl('chrome-search://local-ntp/local-ntp.html', 50)).toBe(
+        'chrome-search://local-ntp/local-ntp.html',
+      )
+    })
+
+    it('should truncate long Chrome internal URLs while keeping protocol', () => {
+      const longUrl
+        = 'chrome-extension://aeblfdkhhhdcdjpifhhbdiojplfjncoa/app/app.html#/page/settings/advanced/privacy'
+      const result = truncateUrl(longUrl, 60)
+
+      expect(result).toContain('chrome-extension://')
+      expect(result).toContain('...')
+      expect(result.length).toBeLessThanOrEqual(60)
+    })
+
+    it('should truncate long regular URLs with ellipsis in the middle', () => {
       const longUrl
         = 'https://www.booking.com/searchresults.html?ss=Hong+Kong%2C+Hong+Kong&efdco=1&label=gen173nr-10CAEoggI46AdIM1gEaGKIAQGYATO4AQfIAQzYAQPoAQH4AQGIAgGoAgG4Au3OmMQGwAIB0gIkMjk2N2I0ZTQtMTI2MC00YThmLWE5ZTctMWU3NDg3N2QyZGJi2AIB4AIB&aid=304142&lang=en-us&sb=1&src_elem=sb&src=index&dest_id=-1353149&dest_type=city&group_adults=2&no_rooms=1&group_children=0'
       const result = truncateUrl(longUrl, 60)
@@ -256,9 +279,10 @@ describe('urlUtils', () => {
     })
 
     it('should handle URLs without path', () => {
-      expect(truncateUrl('https://verylongdomainname.example.com', 20)).toBe(
-        'verylongdomainname.example.com',
-      )
+      // When domain itself is longer than maxLength, it should be truncated
+      const result = truncateUrl('https://verylongdomainname.example.com', 20)
+      expect(result).toContain('...')
+      expect(result.length).toBeLessThanOrEqual(20)
     })
 
     it('should handle invalid URLs gracefully', () => {
@@ -311,7 +335,8 @@ describe('urlUtils', () => {
       expect(result.length).toBeLessThanOrEqual(30)
     })
 
-    it('should remove various protocols', () => {
+    it('should handle various protocols correctly', () => {
+      // Regular URLs - protocol removed
       expect(truncateUrl('https://example.com/path', 50)).toBe(
         'example.com/path',
       )
@@ -324,8 +349,13 @@ describe('urlUtils', () => {
       expect(truncateUrl('ftp://ftp.example.com/file', 50)).toBe(
         'ftp.example.com/file',
       )
+
+      // Chrome internal URLs - protocol kept
+      expect(truncateUrl('chrome://settings/passwords', 50)).toBe(
+        'chrome://settings/passwords',
+      )
       expect(truncateUrl('chrome-extension://abc123/page.html', 50)).toBe(
-        'page.html',
+        'chrome-extension://abc123/page.html',
       )
     })
   })

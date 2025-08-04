@@ -12,6 +12,7 @@ import {
   muteTab,
   pinTab,
   switchToTab,
+  ungroupAllTabs,
 } from '../actions'
 import { TAB_MESSAGES } from '../constants'
 
@@ -23,6 +24,7 @@ const mockChrome = {
     remove: jest.fn(),
     query: jest.fn(),
     group: jest.fn(),
+    ungroup: jest.fn(),
     sendMessage: jest.fn(),
   },
   windows: {
@@ -47,6 +49,13 @@ describe('tab Extension Actions', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockChrome.runtime.lastError = null
+    // Ensure tabGroups is present for tests
+    if (!mockChrome.tabGroups) {
+      mockChrome.tabGroups = {
+        update: jest.fn(),
+        TAB_GROUP_ID_NONE: -1,
+      }
+    }
   })
 
   describe('getCurrentActiveTab', () => {
@@ -1113,6 +1122,88 @@ describe('tab Extension Actions', () => {
         success: false,
         error: 'No active tab found',
       })
+    })
+  })
+
+  describe('ungroupAllTabs', () => {
+    it('should ungroup all tabs successfully', async () => {
+      const mockTabs = [
+        { id: 1, groupId: 100 },
+        { id: 2, groupId: 100 },
+        { id: 3, groupId: 200 },
+        { id: 4, groupId: -1 }, // TAB_GROUP_ID_NONE
+      ]
+
+      mockChrome.tabs.query.mockImplementation((_, callback) => {
+        callback(mockTabs)
+      })
+
+      mockChrome.tabs.ungroup.mockResolvedValue(undefined)
+
+      const result = await ungroupAllTabs()
+
+      expect(mockChrome.tabs.ungroup).toHaveBeenCalledWith([1, 2, 3])
+      expect(result).toEqual({
+        success: true,
+        data: {
+          message: 'Ungrouped 2 tab groups',
+        },
+      })
+    })
+
+    it('should handle when no tabs are grouped', async () => {
+      const mockTabs = [
+        { id: 1, groupId: -1 },
+        { id: 2, groupId: -1 },
+      ]
+
+      mockChrome.tabs.query.mockImplementation((_, callback) => {
+        callback(mockTabs)
+      })
+
+      const result = await ungroupAllTabs()
+
+      expect(mockChrome.tabs.ungroup).not.toHaveBeenCalled()
+      expect(result).toEqual({
+        success: true,
+        data: {
+          message: 'No tab groups to ungroup',
+        },
+      })
+    })
+
+    it('should handle ungroup error', async () => {
+      const mockTabs = [
+        { id: 1, groupId: 100 },
+        { id: 2, groupId: 100 },
+      ]
+
+      mockChrome.tabs.query.mockImplementation((_, callback) => {
+        callback(mockTabs)
+      })
+
+      mockChrome.tabs.ungroup.mockRejectedValue(new Error('Ungroup failed'))
+
+      const result = await ungroupAllTabs()
+
+      expect(result).toEqual({
+        success: false,
+        error: 'Ungroup failed',
+      })
+    })
+
+    it('should return not supported when tabGroups API is unavailable', async () => {
+      const originalTabGroups = mockChrome.tabGroups
+      delete mockChrome.tabGroups
+
+      const result = await ungroupAllTabs()
+
+      expect(result).toEqual({
+        success: false,
+        error: 'Tab groups are not supported in this browser',
+      })
+
+      mockChrome.tabGroups = originalTabGroups
     })
   })
 })

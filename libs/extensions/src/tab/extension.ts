@@ -22,6 +22,7 @@ import {
   muteTab,
   pinTab,
   switchToTab,
+  ungroupAllTabs,
 } from './actions'
 import {
   TAB_ALIASES,
@@ -66,6 +67,13 @@ class TabExtension extends BaseExtension {
       name: 'Group Tabs by Domain',
       description: 'Group tabs by their domain',
       alias: [...TAB_ALIASES.GROUP_BY_DOMAIN],
+      type: TabCommandType.ACTION,
+    },
+    {
+      id: TabCommandId.UNGROUP_ALL,
+      name: 'Ungroup All Tabs',
+      description: 'Remove all tabs from their groups',
+      alias: [...TAB_ALIASES.UNGROUP_ALL],
       type: TabCommandType.ACTION,
     },
     {
@@ -138,6 +146,9 @@ class TabExtension extends BaseExtension {
 
         case TabCommandId.GROUP_BY_DOMAIN:
           return groupTabsByDomain()
+
+        case TabCommandId.UNGROUP_ALL:
+          return ungroupAllTabs()
 
         case TabCommandId.CLOSE_GROUP:
           // If no specific tab is provided, get the current active tab
