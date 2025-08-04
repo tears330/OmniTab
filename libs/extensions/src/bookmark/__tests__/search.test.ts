@@ -1,5 +1,4 @@
 import { getFaviconUrl } from '../../../../../apps/chrome-extension/src/utils/urlUtils'
-
 import {
   BOOKMARK_LIMITS,
   BookmarkActionId,
@@ -92,8 +91,9 @@ describe('bookmark Extension Search', () => {
 
       const result = await searchBookmarks('google.com')
 
-      expect(result).toHaveLength(1)
+      expect(result).toHaveLength(2)
       expect(result[0].title).toBe('Google')
+      expect(result[1].title).toBe('Example')
     })
 
     it('should perform case-insensitive search', async () => {

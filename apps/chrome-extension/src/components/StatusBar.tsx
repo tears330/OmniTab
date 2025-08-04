@@ -34,6 +34,10 @@ export default function StatusBar({
       onClick?: () => void
     }> = []
 
+    // Detect OS for correct modifier key
+    const isMac = navigator.userAgent.toUpperCase().includes('MAC')
+    const modKey = isMac ? '⌘' : 'Ctrl'
+
     // Action shortcuts from selected result
     if (selectedResult && selectedResult.actions.length > 0) {
       // Primary action first
@@ -50,7 +54,7 @@ export default function StatusBar({
       const secondaryActions = selectedResult.actions.filter(a => !a.primary)
       if (secondaryActions.length > 0) {
         shortcuts.push({
-          keys: ['⌘', 'K'],
+          keys: [modKey, 'K'],
           label: 'Actions',
           variant: isActionsMenuOpen ? 'active' : 'default',
           onClick: toggleActionsMenu,
@@ -105,15 +109,24 @@ export default function StatusBar({
         </div>
 
         <div className="flex items-center gap-3">
-          {getShortcuts().map(({ keys, label, variant, onClick }) => (
-            <KeyboardShortcut
+          {getShortcuts().map(({ keys, label, variant, onClick }, index) => (
+            <div
               key={`${Array.isArray(keys) ? keys.join('-') : keys}-${label}`}
-              keys={keys}
-              label={label}
-              variant={variant}
-              onClick={onClick}
-              className={label === 'Actions' ? 'data-actions-shortcut' : ''}
-            />
+              className="flex items-center gap-3"
+            >
+              {index > 0 && (
+                <span className="text-xs text-gray-400 dark:text-gray-600">
+                  |
+                </span>
+              )}
+              <KeyboardShortcut
+                keys={keys}
+                label={label}
+                variant={variant}
+                onClick={onClick}
+                className={label === 'Actions' ? 'data-actions-shortcut' : ''}
+              />
+            </div>
           ))}
         </div>
       </div>

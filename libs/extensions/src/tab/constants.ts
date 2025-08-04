@@ -13,6 +13,7 @@ export enum TabCommandId {
   SEARCH = 'search-tab',
   CLOSE_ALL_DUPLICATES = 'close-all-duplicates',
   GROUP_BY_DOMAIN = 'group-by-domain',
+  UNGROUP_ALL = 'ungroup-all',
   CLOSE_GROUP = 'close-group',
   CLOSE_OTHER_TABS = 'close-others',
   CLOSE_OTHER_GROUPS = 'close-other-groups',
@@ -74,6 +75,9 @@ export const TAB_MESSAGES = {
     `Closed ${count} duplicate tab${count > 1 ? 's' : ''}`,
   GROUPS_CREATED: (count: number) =>
     `Created ${count} tab group${count !== 1 ? 's' : ''}`,
+  GROUPS_UNGROUPED: (count: number) =>
+    `Ungrouped ${count} tab group${count !== 1 ? 's' : ''}`,
+  NO_GROUPS_TO_UNGROUP: 'No tab groups to ungroup',
   TAB_GROUPS_NOT_SUPPORTED: 'Tab groups are not supported in this browser',
   UNKNOWN_COMMAND: (commandId: string) => `Unknown command: ${commandId}`,
   UNKNOWN_ACTION: (commandId: string, actionId: string) =>
@@ -96,6 +100,7 @@ export const TAB_ALIASES = {
   SEARCH: ['t', 'tab', 'tabs'],
   CLOSE_ALL_DUPLICATES: ['dup', 'duplicates'],
   GROUP_BY_DOMAIN: ['group', 'gd'],
+  UNGROUP_ALL: ['ungroup', 'ug'],
   CLOSE_GROUP: ['cg', 'closegroup'],
   CLOSE_OTHER_GROUPS: ['cog', 'closeothergroups'],
   CLOSE_OTHER_TABS: ['cot', 'closeothertabs'],

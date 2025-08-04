@@ -14,8 +14,8 @@ import {
   TopSitesResultType,
 } from '@omnitab/extensions'
 import { groupBy, uniqBy } from 'es-toolkit'
-
 import Fuse from 'fuse.js'
+
 import {
   createErrorResult,
   createSuccessResult,
@@ -54,9 +54,6 @@ export async function searchAllExtensions(
   const results = await Promise.all(searchPromises)
   const flatResults = results.flat()
 
-  // Remove duplicate results by ID using es-toolkit
-  const uniqueResults = uniqBy(flatResults, result => result.id)
-
   // Type priority mapping (lower number = higher priority)
   const getTypePriority = (type: string): number => {
     switch (type.toLowerCase()) {
@@ -74,6 +71,48 @@ export async function searchAllExtensions(
         return 7 // Unknown types get lowest priority
     }
   }
+
+  // First, remove duplicates by ID
+  let uniqueResults = uniqBy(flatResults, result => result.id)
+
+  // Then, check for results with duplicate URLs in their descriptions
+  // Keep only the highest priority result for each URL
+  const urlMap = new Map<string, SearchResult>()
+
+  for (const result of uniqueResults) {
+    // Check if description looks like a URL
+    const description = result.description || ''
+    const isUrl
+      = /^(https?:\/\/|chrome:\/\/|chrome-extension:\/\/|file:\/\/|ftp:\/\/)/.test(
+        description,
+      )
+
+    if (isUrl) {
+      const existingResult = urlMap.get(description)
+      if (existingResult) {
+        // Compare priorities and keep the higher priority one
+        const existingPriority = getTypePriority(existingResult.type)
+        const currentPriority = getTypePriority(result.type)
+
+        if (currentPriority < existingPriority) {
+          // Current result has higher priority (lower number), replace
+          urlMap.set(description, result)
+        }
+        // Otherwise, keep the existing one
+      }
+      else {
+        // First occurrence of this URL
+        urlMap.set(description, result)
+      }
+    }
+    else {
+      // Not a URL description, always include it
+      urlMap.set(`non-url-${result.id}`, result)
+    }
+  }
+
+  // Convert map back to array
+  uniqueResults = Array.from(urlMap.values())
 
   // If no query, return results sort by priority (for empty state or browsing)
   if (!query.trim()) {

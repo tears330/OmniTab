@@ -1,4 +1,7 @@
-import type { ActionPayload, SearchPayload } from '../../../../../apps/chrome-extension/src/types/extension'
+import type {
+  ActionPayload,
+  SearchPayload,
+} from '../../../../../apps/chrome-extension/src/types/extension'
 
 import * as actions from '../actions'
 import { getCurrentActiveTab } from '../actions'
@@ -44,7 +47,7 @@ describe('tabExtension', () => {
       expect(extension.description).toBe(
         'Search, switch, and manage browser tabs',
       )
-      expect(extension.commands).toHaveLength(7)
+      expect(extension.commands).toHaveLength(8)
     })
 
     it('should have correct command definitions', () => {

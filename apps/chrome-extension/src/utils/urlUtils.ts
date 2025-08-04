@@ -61,52 +61,65 @@ export function truncateUrl(url: string, maxLength: number = 60): string {
   if (!url)
     return url
 
-  // First, try to parse as URL and remove protocol
+  // Check if it's a Chrome internal URL (chrome://, chrome-extension://, etc.)
+  const isChromeInternal
+    = /^(chrome|chrome-extension|chrome-devtools|chrome-search):\/\//.test(url)
+
+  // If it's a Chrome internal URL, keep the original URL for processing
   let displayUrl = url
-  try {
-    new URL(url)
-    // Remove common protocols
-    displayUrl = url.replace(
-      /^(https?:\/\/|file:\/\/\/|ftp:\/\/|chrome-extension:\/\/[^/]+\/)/,
-      '',
-    )
-  }
-  catch {
-    // If URL parsing fails, just use the original
-    displayUrl = url
+  if (!isChromeInternal) {
+    // For regular URLs, try to parse and remove protocol
+    try {
+      new URL(url)
+      // Remove common protocols
+      displayUrl = url.replace(/^(https?:\/\/|file:\/\/\/|ftp:\/\/)/, '')
+    }
+    catch {
+      // If URL parsing fails, just use the original
+      displayUrl = url
+    }
   }
 
-  // If the URL without protocol fits, return it
+  // If the URL fits, return it
   if (displayUrl.length <= maxLength)
     return displayUrl
 
   try {
     const parsedUrl = new URL(url)
-    const { hostname, pathname, search, hash } = parsedUrl
+    const { protocol, hostname, pathname, search, hash } = parsedUrl
 
-    // Get the display URL without protocol
+    // For Chrome internal URLs, keep the protocol
+    const prefix = isChromeInternal ? `${protocol}//` : ''
     const pathPart = pathname + search + hash
 
-    // If just the domain (with port if present) doesn't fit, return it truncated
+    // Get the domain with port if present
     const domainWithPort = parsedUrl.port
       ? `${hostname}:${parsedUrl.port}`
       : hostname
-    if (domainWithPort.length >= maxLength) {
-      return domainWithPort
+
+    const fullPrefix = prefix + domainWithPort
+
+    // If just the prefix doesn't fit, truncate it
+    if (fullPrefix.length >= maxLength) {
+      if (url.length <= maxLength)
+        return url
+      const keepAtEnd = Math.floor((maxLength - 3) * 0.4)
+      const keepAtStart = maxLength - 3 - keepAtEnd
+      return `${url.substring(0, keepAtStart)}...${url.substring(url.length - keepAtEnd)}`
     }
 
     // Calculate how much of the path we can show
     const ellipsis = '...'
-    const availableForPath = maxLength - domainWithPort.length - 1 // -1 for the '/'
+    const availableForPath = maxLength - fullPrefix.length
 
     if (availableForPath <= ellipsis.length) {
-      return domainWithPort
+      return fullPrefix
     }
 
-    // If the full URL without protocol fits, return it
-    const fullWithoutProtocol = domainWithPort + pathPart
-    if (fullWithoutProtocol.length <= maxLength) {
-      return fullWithoutProtocol
+    // If the full URL fits, return it
+    const fullUrl = fullPrefix + pathPart
+    if (fullUrl.length <= maxLength) {
+      return fullUrl
     }
 
     // Otherwise, truncate the path part
@@ -116,7 +129,7 @@ export function truncateUrl(url: string, maxLength: number = 60): string {
 
     const truncatedPath = `${pathPart.substring(0, keepAtStart)}${ellipsis}${pathPart.substring(pathPart.length - keepAtEnd)}`
 
-    return domainWithPort + truncatedPath
+    return fullPrefix + truncatedPath
   }
   catch {
     // If URL parsing fails, do simple truncation

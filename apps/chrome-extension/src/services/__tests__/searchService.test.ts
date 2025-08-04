@@ -1,6 +1,5 @@
 import type { SearchBroker } from '../../types'
 import type { Command, SearchResult } from '../../types/extension'
-
 import {
   BookmarkResultType,
   HistoryResultType,
@@ -702,6 +701,71 @@ describe('searchService', () => {
       )
 
       expect(results).toHaveLength(0)
+    })
+
+    it('should deduplicate results with same URL by keeping highest priority', async () => {
+      const mockResults: SearchResult[] = [
+        {
+          id: 'bookmark-1',
+          title: 'Test Google Bookmark',
+          description: 'https://google.com',
+          type: BookmarkResultType.BOOKMARK,
+          actions: [],
+        },
+        {
+          id: 'tab-1',
+          title: 'Test Google Tab',
+          description: 'https://google.com',
+          type: TabResultType.TAB,
+          actions: [],
+        },
+        {
+          id: 'history-1',
+          title: 'Test Google History',
+          description: 'https://google.com',
+          type: HistoryResultType.HISTORY,
+          actions: [],
+        },
+        {
+          id: 'tab-2',
+          title: 'Test Other Tab',
+          description: 'https://example.com',
+          type: TabResultType.TAB,
+          actions: [],
+        },
+        {
+          id: 'bookmark-2',
+          title: 'Test Not a URL',
+          description: 'Just a regular test description',
+          type: BookmarkResultType.BOOKMARK,
+          actions: [],
+        },
+      ];
+
+      (mockBroker.sendSearchRequest as jest.Mock).mockResolvedValue({
+        success: true,
+        data: mockResults,
+      })
+
+      const results = await searchAllExtensions(
+        'test',
+        mockCommands,
+        mockBroker,
+      )
+
+      // Should keep only the Tab result for https://google.com
+      const googleResults = results.filter(
+        r => r.description === 'https://google.com',
+      )
+      expect(googleResults).toHaveLength(1)
+      expect(googleResults[0].type).toBe(TabResultType.TAB)
+      expect(googleResults[0].id).toBe('tab-1')
+
+      // Should keep the other tab with different URL
+      expect(results.find(r => r.id === 'tab-2')).toBeDefined()
+
+      // Should keep the bookmark with non-URL description
+      expect(results.find(r => r.id === 'bookmark-2')).toBeDefined()
     })
   })
 })

@@ -5,7 +5,6 @@ import type { ResultAction, SearchResult } from '../types/extension'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import { useOmniTabStore } from '../stores/omniTabStore'
-
 import KeyboardShortcut from './KeyboardShortcut'
 
 interface ActionsMenuProps {
@@ -75,12 +74,24 @@ export default function ActionsMenu({ selectedResult }: ActionsMenuProps) {
       ref={menuRef}
       className="w-[240px] overflow-hidden rounded-lg bg-gray-50/95 shadow-xl ring-1 ring-black/5 backdrop-blur-xl dark:bg-gray-800/95 dark:ring-white/5"
     >
-      {/* Section header with selected item title */}
+      {/* Section header with selected item title and icon */}
       <div className="bg-white/80 px-4 py-2 dark:bg-gray-900/80">
-        <div className="truncate text-xs font-semibold text-gray-600 dark:text-gray-600">
-          {selectedResult.title}
+        <div className="flex items-center gap-2">
+          {selectedResult.icon && (
+            <img
+              src={selectedResult.icon}
+              alt=""
+              className="h-4 w-4 flex-shrink-0 rounded-sm"
+            />
+          )}
+          <div className="min-w-0 flex-1 truncate text-xs font-semibold text-gray-600 dark:text-gray-600">
+            {selectedResult.title}
+          </div>
         </div>
       </div>
+
+      {/* Divider line */}
+      <div className="border-t border-gray-200/50 dark:border-gray-700/50" />
 
       <div className="px-1 py-1">
         {secondaryActions.map((action, index) => (
