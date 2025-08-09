@@ -91,9 +91,20 @@ describe('bookmark Extension Search', () => {
 
       const result = await searchBookmarks('google.com')
 
-      expect(result).toHaveLength(2)
+      expect(result).toHaveLength(1)
       expect(result[0].title).toBe('Google')
-      expect(result[1].title).toBe('Example')
+    })
+
+    it('should search bookmarks with partial URL match', async () => {
+      mockChrome.bookmarks.getTree.mockImplementation((callback) => {
+        callback(mockBookmarkTree)
+      })
+
+      const result = await searchBookmarks('com')
+
+      expect(result.length).toBeGreaterThanOrEqual(2)
+      expect(result.map(b => b.title)).toContain('Google')
+      expect(result.map(b => b.title)).toContain('Example')
     })
 
     it('should perform case-insensitive search', async () => {

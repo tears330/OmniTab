@@ -1,7 +1,6 @@
-import type { IFuseOptions } from 'fuse.js'
 import type { SearchResult } from '../../../../apps/chrome-extension/src/types/extension'
-import Fuse from 'fuse.js'
 
+import { performDynamicFuzzySearch } from '../../../../apps/chrome-extension/src/utils/searchUtils'
 import { getFaviconUrl } from '../../../../apps/chrome-extension/src/utils/urlUtils'
 import {
   BOOKMARK_LIMITS,
@@ -47,23 +46,11 @@ export async function searchBookmarks(
         return
       }
 
-      // Configure Fuse.js for bookmark search
-      const fuseOptions: IFuseOptions<chrome.bookmarks.BookmarkTreeNode> = {
-        keys: [
-          { name: 'title', weight: 2 }, // Title is most important
-          { name: 'url', weight: 1 }, // URL is secondary
-        ],
-        isCaseSensitive: false,
-        threshold: 0.5, // More lenient matching for partial words
-        distance: 100,
-        minMatchCharLength: 1,
-        includeScore: true,
-        shouldSort: true,
-      }
-
-      // Create Fuse instance and search
-      const fuse = new Fuse(allBookmarks, fuseOptions)
-      const fuseResults = fuse.search(query)
+      // Use dynamic fuzzy search
+      const fuseResults = performDynamicFuzzySearch(query, allBookmarks, [
+        { name: 'title', weight: 2 }, // Title is most important
+        { name: 'url', weight: 1 }, // URL is secondary
+      ])
 
       // Extract bookmarks from Fuse results and sort by recency and relevance
       const searchResults = fuseResults

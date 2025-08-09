@@ -1,7 +1,6 @@
-import type { IFuseOptions } from 'fuse.js'
 import type { SearchResult } from '../../../../apps/chrome-extension/src/types/extension'
-import Fuse from 'fuse.js'
 
+import { performDynamicFuzzySearch } from '../../../../apps/chrome-extension/src/utils/searchUtils'
 import { getFaviconUrl } from '../../../../apps/chrome-extension/src/utils/urlUtils'
 import {
   TabActionId,
@@ -36,23 +35,11 @@ export async function searchTabs(query: string): Promise<chrome.tabs.Tab[]> {
         return
       }
 
-      // Configure Fuse.js for tab search
-      const fuseOptions: IFuseOptions<chrome.tabs.Tab> = {
-        keys: [
-          { name: 'title', weight: 2 }, // Title is most important
-          { name: 'url', weight: 1 }, // URL is secondary
-        ],
-        isCaseSensitive: false,
-        threshold: 0.5, // More lenient matching for tabs
-        distance: 100,
-        minMatchCharLength: 1,
-        includeScore: true,
-        shouldSort: true,
-      }
-
-      // Create Fuse instance and search
-      const fuse = new Fuse(tabs, fuseOptions)
-      const fuseResults = fuse.search(query)
+      // Use dynamic fuzzy search
+      const fuseResults = performDynamicFuzzySearch(query, tabs, [
+        { name: 'title', weight: 2 }, // Title is most important
+        { name: 'url', weight: 1 }, // URL is secondary
+      ])
 
       // Extract tabs from Fuse results and apply active tab priority
       const searchResults = fuseResults.map(result => result.item)

@@ -1,11 +1,17 @@
-import type { IFuseOptions } from 'fuse.js'
 import type {
   Command,
   SearchResult,
 } from '../../../../apps/chrome-extension/src/types/extension'
-import Fuse from 'fuse.js'
 
-import { buildCommandId } from '../../../../apps/chrome-extension/src/utils/searchUtils'
+import {
+  buildCommandId,
+  performDynamicFuzzySearch,
+} from '../../../../apps/chrome-extension/src/utils/searchUtils'
+import {
+  getFaviconUrl,
+  isUrlLike,
+  normalizeUrl,
+} from '../../../../apps/chrome-extension/src/utils/urlUtils'
 import {
   ActionLabel,
   ActionShortcut,
@@ -13,6 +19,32 @@ import {
   CoreCommandId,
   SearchResultType,
 } from './constants'
+
+/**
+ * Creates a search result for opening a URL
+ */
+export function createUrlSearchResult(url: string): SearchResult {
+  const normalizedUrl = normalizeUrl(url)
+  return {
+    id: `url-${Date.now()}`,
+    title: 'Open in New Tab',
+    description: normalizedUrl,
+    icon: getFaviconUrl(normalizedUrl),
+    type: SearchResultType.COMMAND,
+    actions: [
+      {
+        id: ActionLabel.SELECT.toLowerCase(),
+        label: ActionLabel.SELECT,
+        shortcut: ActionShortcut.ENTER,
+        primary: true,
+      },
+    ],
+    metadata: {
+      commandId: CoreCommandId.OPEN_URL,
+      url: normalizedUrl,
+    },
+  }
+}
 
 /**
  * Converts a command to a search result
@@ -43,31 +75,31 @@ export function searchCommands(
   query: string,
   commands: Command[],
 ): SearchResult[] {
+  const results: SearchResult[] = []
+
   if (!query.trim()) {
-    return commands.map(commandToSearchResult)
+    results.push(...commands.map(commandToSearchResult))
+    return results
   }
 
-  // Configure Fuse.js for command search
-  const fuseOptions: IFuseOptions<Command> = {
-    keys: [
-      { name: 'name', weight: 3 }, // Name is most important
-      { name: 'description', weight: 1 }, // Description is secondary
-      { name: 'alias', weight: 2 }, // Aliases are important for quick access
-    ],
-    isCaseSensitive: false,
-    threshold: 0.5, // More lenient matching for commands
-    distance: 100,
-    minMatchCharLength: 1,
-    includeScore: true,
-    shouldSort: true,
-  }
-
-  // Create Fuse instance and search
-  const fuse = new Fuse(commands, fuseOptions)
-  const fuseResults = fuse.search(query)
+  // Use dynamic fuzzy search for commands first
+  const fuseResults = performDynamicFuzzySearch(query, commands, [
+    { name: 'name', weight: 3 }, // Name is most important
+    { name: 'description', weight: 1 }, // Description is secondary
+    { name: 'alias', weight: 2 }, // Aliases are important for quick access
+  ])
 
   // Extract commands from Fuse results and convert to search results
-  return fuseResults.map(result => commandToSearchResult(result.item))
+  results.push(
+    ...fuseResults.map(result => commandToSearchResult(result.item)),
+  )
+
+  // Check if query looks like a URL and add URL result after commands
+  if (query.trim() && isUrlLike(query.trim())) {
+    results.push(createUrlSearchResult(query.trim()))
+  }
+
+  return results
 }
 
 /**

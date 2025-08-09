@@ -1,15 +1,19 @@
 import type {
+  ActionPayload,
   ExtensionResponse,
   SearchPayload,
   SearchResponse,
 } from '../../../../apps/chrome-extension/src/types/extension'
 
-import { BaseExtension, ExtensionRegistry } from '../../../../apps/chrome-extension/src/services/extensionRegistry'
-
+import {
+  BaseExtension,
+  ExtensionRegistry,
+} from '../../../../apps/chrome-extension/src/services/extensionRegistry'
 import {
   getCommands,
   handleSearchCommands,
   openSettings,
+  openUrl,
   reloadExtensions,
 } from './actions'
 import {
@@ -92,7 +96,10 @@ class CoreExtension extends BaseExtension {
     }
   }
 
-  async handleAction(commandId: string): Promise<ExtensionResponse> {
+  async handleAction(
+    commandId: string,
+    payload?: ActionPayload,
+  ): Promise<ExtensionResponse> {
     try {
       switch (commandId) {
         case CoreCommandId.RELOAD:
@@ -107,6 +114,15 @@ class CoreExtension extends BaseExtension {
         case CoreCommandId.SETTINGS:
           return openSettings()
 
+        case CoreCommandId.OPEN_URL:
+          if (payload?.metadata?.['url']) {
+            return openUrl(payload.metadata['url'] as string)
+          }
+          return {
+            success: false,
+            error: 'URL is required for this action',
+          }
+
         default:
           return {
             success: false,
@@ -118,7 +134,9 @@ class CoreExtension extends BaseExtension {
       return {
         success: false,
         error:
-          _error instanceof Error ? _error.message : CORE_MESSAGES.ACTION_FAILED,
+          _error instanceof Error
+            ? _error.message
+            : CORE_MESSAGES.ACTION_FAILED,
       }
     }
   }

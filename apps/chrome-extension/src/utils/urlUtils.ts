@@ -140,3 +140,42 @@ export function truncateUrl(url: string, maxLength: number = 60): string {
     return `${url.substring(0, keepAtStart)}...${url.substring(url.length - keepAtEnd)}`
   }
 }
+
+/**
+ * Check if a string looks like a URL
+ * @param str - The string to check
+ * @returns true if the string appears to be a URL
+ */
+export function isUrlLike(str: string): boolean {
+  if (!str || !str.trim())
+    return false
+
+  // Check for common URL patterns
+  const urlPatterns = [
+    /^https?:\/\//i, // Starts with http:// or https://
+    /^www\./i, // Starts with www.
+    /^[a-z0-9-]+\.(com|org|net|io|dev|app|co|edu|gov|mil|info|biz|me|tv|cc|ws|mobi|tech|ai|cloud|shop|store|blog|news|online|site|website|page|xyz|top|vip|pro|club|space|live|life|world|today|city|work|fun|best|one|ltd|group|team|center|services|solutions|global|international)(\.[a-z]{2,3})?$/i, // Domain with common TLDs
+    /^[a-z0-9-]+\.[a-z]{2,}$/i, // Any domain-like pattern
+    /^localhost(:\d+)?$/i, // Localhost
+    /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?$/, // IP address
+  ]
+
+  return urlPatterns.some(pattern => pattern.test(str.trim()))
+}
+
+/**
+ * Normalize URL to ensure it has a protocol
+ * @param url - The URL to normalize
+ * @returns URL with protocol added if missing
+ */
+export function normalizeUrl(url: string): string {
+  const trimmed = url.trim()
+
+  // If it already has a protocol, return as is
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed
+  }
+
+  // Add https:// by default
+  return `https://${trimmed}`
+}

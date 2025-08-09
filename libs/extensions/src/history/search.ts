@@ -1,7 +1,6 @@
-import type { IFuseOptions } from 'fuse.js'
 import type { SearchResult } from '../../../../apps/chrome-extension/src/types/extension'
-import Fuse from 'fuse.js'
 
+import { performDynamicFuzzySearch } from '../../../../apps/chrome-extension/src/utils/searchUtils'
 import { getFaviconUrl } from '../../../../apps/chrome-extension/src/utils/urlUtils'
 import {
   HISTORY_LIMITS,
@@ -49,23 +48,11 @@ export async function searchHistory(
         return
       }
 
-      // Configure Fuse.js for history search
-      const fuseOptions: IFuseOptions<chrome.history.HistoryItem> = {
-        keys: [
-          { name: 'title', weight: 2 }, // Title is most important
-          { name: 'url', weight: 1 }, // URL is secondary
-        ],
-        isCaseSensitive: false,
-        threshold: 0.5, // More lenient matching for history
-        distance: 100,
-        minMatchCharLength: 1,
-        includeScore: true,
-        shouldSort: true,
-      }
-
-      // Create Fuse instance and search
-      const fuse = new Fuse(historyItems, fuseOptions)
-      const fuseResults = fuse.search(query)
+      // Use dynamic fuzzy search
+      const fuseResults = performDynamicFuzzySearch(query, historyItems, [
+        { name: 'title', weight: 2 }, // Title is most important
+        { name: 'url', weight: 1 }, // URL is secondary
+      ])
 
       // Extract history items from Fuse results, sort by relevance and visit frequency
       const searchResults = fuseResults

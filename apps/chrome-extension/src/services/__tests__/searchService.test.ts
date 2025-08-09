@@ -87,7 +87,9 @@ describe('searchService', () => {
         mockBroker,
       )
 
-      expect(results).toHaveLength(2) // 0 commands + 1 tab + 1 history
+      expect(results).toHaveLength(1) // Only 1 result after deduplication (tab has higher priority than history)
+      expect(results[0].type).toBe('tab') // Tab should be kept over history
+      expect(results[0].title).toBe('GitHub')
       expect(mockBroker.sendSearchRequest).toHaveBeenCalledTimes(3)
       expect(mockBroker.sendSearchRequest).toHaveBeenCalledWith(
         'tab',
@@ -502,21 +504,21 @@ describe('searchService', () => {
       const duplicateResults: SearchResult[] = [
         {
           id: 'duplicate-1',
-          title: 'Duplicate Item',
+          title: 'Test Item One',
           description: 'First occurrence',
           type: TabResultType.TAB,
           actions: [],
         },
         {
           id: 'duplicate-1', // Same ID
-          title: 'Duplicate Item',
+          title: 'Test Item One',
           description: 'Second occurrence',
           type: TabResultType.TAB,
           actions: [],
         },
         {
           id: 'unique-1',
-          title: 'Unique Item',
+          title: 'Test Item Two',
           description: 'Unique occurrence',
           type: TabResultType.TAB,
           actions: [],
@@ -529,12 +531,12 @@ describe('searchService', () => {
       })
 
       const results = await searchAllExtensions(
-        'duplicate',
+        'test',
         mockCommands,
         mockBroker,
       )
 
-      expect(results).toHaveLength(2) // Should remove one duplicate
+      expect(results).toHaveLength(2) // Should remove one duplicate and include both unique items
       expect(results.find(r => r.id === 'duplicate-1')).toBeDefined()
       expect(results.find(r => r.id === 'unique-1')).toBeDefined()
     })
@@ -629,18 +631,18 @@ describe('searchService', () => {
       )
     })
 
-    it('should sort by Fuse score when types have same priority', async () => {
+    it('should deduplicate tabs with same description', async () => {
       const mockResults: SearchResult[] = [
         {
           id: 'tab-1',
-          title: 'Somewhat matching title',
+          title: 'First tab',
           description: 'description',
           type: TabResultType.TAB,
           actions: [],
         },
         {
           id: 'tab-2',
-          title: 'Perfect test match',
+          title: 'Second tab',
           description: 'description',
           type: TabResultType.TAB,
           actions: [],
@@ -658,9 +660,9 @@ describe('searchService', () => {
         mockBroker,
       )
 
-      // Both are tabs (same type priority), so should sort by Fuse relevance
-      expect(results).toHaveLength(2)
-      expect(results[0].title).toBe('Perfect test match') // Better match should come first
+      // Should deduplicate tabs with same description, keeping the first one
+      expect(results).toHaveLength(1)
+      expect(results[0].title).toBe('First tab')
     })
 
     it('should handle whitespace-only queries', async () => {

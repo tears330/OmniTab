@@ -1,7 +1,6 @@
 import type { ExtensionResponse } from '../../../../apps/chrome-extension/src/types/extension'
 
 import { ExtensionRegistry } from '../../../../apps/chrome-extension/src/services/extensionRegistry'
-
 import { CORE_MESSAGES } from './constants'
 
 /**
@@ -62,5 +61,25 @@ export async function openSettings(): Promise<ExtensionResponse> {
   return {
     success: true,
     data: { message: CORE_MESSAGES.SETTINGS_OPENING },
+  }
+}
+
+/**
+ * Open URL in a new tab
+ */
+export async function openUrl(url: string): Promise<ExtensionResponse> {
+  try {
+    await chrome.tabs.create({ url })
+    return {
+      success: true,
+      data: { message: CORE_MESSAGES.URL_OPENED },
+    }
+  }
+  catch (_error) {
+    return {
+      success: false,
+      error:
+        _error instanceof Error ? _error.message : CORE_MESSAGES.ACTION_FAILED,
+    }
   }
 }

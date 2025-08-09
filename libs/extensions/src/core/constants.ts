@@ -14,6 +14,7 @@ export enum CoreCommandId {
   SEARCH_COMMANDS = 'search-commands',
   GET_COMMANDS = 'get-commands',
   SETTINGS = 'settings',
+  OPEN_URL = 'open-url',
 }
 
 export enum CoreCommandType {
@@ -38,6 +39,7 @@ export const CORE_MESSAGES = {
   EXTENSIONS_RELOADED: 'Extensions reloaded',
   SEARCH_COMMANDS_USAGE: 'Use > prefix to search commands',
   SETTINGS_OPENING: 'Opening OmniTab settings',
+  URL_OPENED: 'URL opened in new tab',
   ACTION_FAILED: 'Action failed',
   UNKNOWN_COMMAND: (commandId: string) => `Unknown command: ${commandId}`,
 } as const

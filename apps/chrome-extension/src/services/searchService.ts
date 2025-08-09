@@ -1,4 +1,3 @@
-import type { IFuseOptions } from 'fuse.js'
 import type { Command, SearchResult } from '../types/extension'
 import type {
   SearchBroker,
@@ -14,7 +13,6 @@ import {
   TopSitesResultType,
 } from '@omnitab/extensions'
 import { groupBy, uniqBy } from 'es-toolkit'
-import Fuse from 'fuse.js'
 
 import {
   createErrorResult,
@@ -26,6 +24,76 @@ import {
 
 // Re-export types for backward compatibility
 export type { SearchBroker, SearchOptions, SearchResults }
+
+/**
+ * Deduplicates Tab, History, and Bookmark results by description (URL)
+ * Keeps the highest priority result for each unique description
+ */
+function deduplicateByDescription(results: SearchResult[]): SearchResult[] {
+  // Type priority mapping (lower number = higher priority)
+  const getTypePriority = (type: string): number => {
+    switch (type.toLowerCase()) {
+      case TabResultType.TAB:
+        return 1
+      case HistoryResultType.HISTORY:
+        return 2
+      case BookmarkResultType.BOOKMARK:
+        return 3
+      default:
+        return 4 // Other types get lower priority
+    }
+  }
+
+  // Types that should be deduplicated by description
+  const deduplicateTypes = new Set([
+    TabResultType.TAB.toLowerCase(),
+    HistoryResultType.HISTORY.toLowerCase(),
+    BookmarkResultType.BOOKMARK.toLowerCase(),
+  ])
+
+  // Separate results into two groups
+  const toDeduplicateResults: SearchResult[] = []
+  const otherResults: SearchResult[] = []
+
+  for (const result of results) {
+    if (deduplicateTypes.has(result.type.toLowerCase())) {
+      toDeduplicateResults.push(result)
+    }
+    else {
+      otherResults.push(result)
+    }
+  }
+
+  // Deduplicate by description, keeping highest priority
+  const descriptionMap = new Map<string, SearchResult>()
+
+  for (const result of toDeduplicateResults) {
+    const description = result.description || ''
+    if (!description)
+      continue // Skip empty descriptions
+
+    const existingResult = descriptionMap.get(description)
+
+    if (existingResult) {
+      // Compare priorities and keep the higher priority one
+      const existingPriority = getTypePriority(existingResult.type)
+      const currentPriority = getTypePriority(result.type)
+
+      if (currentPriority < existingPriority) {
+        // Current result has higher priority (lower number), replace
+        descriptionMap.set(description, result)
+      }
+      // Otherwise, keep the existing one
+    }
+    else {
+      // First occurrence of this description
+      descriptionMap.set(description, result)
+    }
+  }
+
+  // Combine deduplicated results with other results
+  return [...otherResults, ...Array.from(descriptionMap.values())]
+}
 
 /**
  * Performs a search across all available extensions with Fuse.js optimization
@@ -54,8 +122,8 @@ export async function searchAllExtensions(
   const results = await Promise.all(searchPromises)
   const flatResults = results.flat()
 
-  // Type priority mapping (lower number = higher priority)
-  const getTypePriority = (type: string): number => {
+  // Type priority mapping for sorting (lower number = higher priority)
+  const getSortPriority = (type: string): number => {
     switch (type.toLowerCase()) {
       case TabResultType.TAB:
         return 2
@@ -73,87 +141,15 @@ export async function searchAllExtensions(
   }
 
   // First, remove duplicates by ID
-  let uniqueResults = uniqBy(flatResults, result => result.id)
+  const uniqueById = uniqBy(flatResults, result => result.id)
 
-  // Then, check for results with duplicate URLs in their descriptions
-  // Keep only the highest priority result for each URL
-  const urlMap = new Map<string, SearchResult>()
+  // Apply deduplication for Tab, History, and Bookmark by description
+  const deduplicated = deduplicateByDescription(uniqueById)
 
-  for (const result of uniqueResults) {
-    // Check if description looks like a URL
-    const description = result.description || ''
-    const isUrl
-      = /^(https?:\/\/|chrome:\/\/|chrome-extension:\/\/|file:\/\/|ftp:\/\/)/.test(
-        description,
-      )
-
-    if (isUrl) {
-      const existingResult = urlMap.get(description)
-      if (existingResult) {
-        // Compare priorities and keep the higher priority one
-        const existingPriority = getTypePriority(existingResult.type)
-        const currentPriority = getTypePriority(result.type)
-
-        if (currentPriority < existingPriority) {
-          // Current result has higher priority (lower number), replace
-          urlMap.set(description, result)
-        }
-        // Otherwise, keep the existing one
-      }
-      else {
-        // First occurrence of this URL
-        urlMap.set(description, result)
-      }
-    }
-    else {
-      // Not a URL description, always include it
-      urlMap.set(`non-url-${result.id}`, result)
-    }
-  }
-
-  // Convert map back to array
-  uniqueResults = Array.from(urlMap.values())
-
-  // If no query, return results sort by priority (for empty state or browsing)
-  if (!query.trim()) {
-    return uniqueResults.sort(
-      (a, b) => getTypePriority(a.type) - getTypePriority(b.type),
-    )
-  }
-
-  // Configure Fuse.js for fuzzy search optimization
-  const fuseOptions: IFuseOptions<SearchResult> = {
-    keys: [
-      { name: 'title', weight: 2 }, // Title is most important
-      { name: 'description', weight: 1 }, // Description is secondary
-      { name: 'type', weight: 2 }, // Type has same weight as title
-    ],
-    threshold: 0.6, // Allow moderate fuzziness (0 = perfect match, 1 = match anything)
-    distance: 100, // Maximum character distance for matches
-    minMatchCharLength: 1, // Minimum character length for matches
-    includeScore: true, // Include relevance score
-    shouldSort: false, // We'll sort manually with type priority
-  }
-
-  // Create Fuse instance and search
-  const fuse = new Fuse(uniqueResults, fuseOptions)
-  const fuseResults = fuse.search(query)
-
-  const sortedResults = fuseResults.sort((a, b) => {
-    const typePriorityA = getTypePriority(a.item.type)
-    const typePriorityB = getTypePriority(b.item.type)
-
-    // If types have different priorities, sort by type priority
-    if (typePriorityA !== typePriorityB) {
-      return typePriorityA - typePriorityB
-    }
-
-    // If types have same priority, sort by Fuse score (lower score = more relevant)
-    return (a.score || 0) - (b.score || 0)
-  })
-
-  // Return sorted results
-  return sortedResults.map(result => result.item)
+  // Sort results by type priority (extensions handle their own fuzzy search)
+  return deduplicated.sort(
+    (a, b) => getSortPriority(a.type) - getSortPriority(b.type),
+  )
 }
 
 /**
