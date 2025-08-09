@@ -2,7 +2,7 @@
   "name": "@omnitab/chrome-extension",
   "displayName": "OmniTab - Intelligent Command Center",
   "type": "module",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "private": true,
   "description": "Find, manage, and automate your browser with the speed of thought. A workflow designed for focus."
 }
