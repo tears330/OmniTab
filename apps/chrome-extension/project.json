@@ -61,6 +61,31 @@
         "command": "eslint \"src/**/*.{ts,tsx,js,jsx}\" --max-warnings 0",
         "cwd": "apps/chrome-extension"
       }
+    },
+    "package": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
+      "options": {
+        "commands": [
+          "mkdir -p ../../releases",
+          "cd ../../dist/apps/chrome-extension && zip -r ../../../releases/chrome-extension-v{args.version}.zip . -x '*.map' -x '*.DS_Store'"
+        ],
+        "parallel": false
+      }
+    },
+    "release-version": {
+      "executor": "@nx/js:release-version",
+      "options": {
+        "specifierSource": "conventional-commits"
+      }
+    },
+    "release-publish": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["package"],
+      "options": {
+        "command": "echo 'Extension packaged at releases/chrome-extension-v{args.version}.zip'",
+        "cwd": "{workspaceRoot}"
+      }
     }
   }
 }

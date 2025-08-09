@@ -227,10 +227,44 @@ const { settings, updateTheme } = useSettings();
 
 ## Release Process
 
-1. Create release branch: `git checkout -b release/v<VERSION>`
-2. Bump version: `pnpm version patch|minor|major`
-3. Create PR: `gh pr create --title "Release v<VERSION>"`
-4. Merge and tag for automated release
+### Quick Release Commands
+
+```bash
+# Interactive release (prompts for type)
+pnpm release:extension
+
+# Specific release types
+pnpm release:extension:patch  # Bug fixes
+pnpm release:extension:minor  # New features
+pnpm release:extension:major  # Breaking changes
+pnpm release:extension:beta   # Beta release
+```
+
+### Nx Release Commands
+
+```bash
+# Version bump only
+pnpm nx release version patch --projects=chrome-extension
+
+# Generate changelog
+pnpm nx release changelog --projects=chrome-extension
+
+# Full release (version + changelog)
+pnpm nx release version patch && pnpm nx release changelog
+```
+
+### Automated Release
+
+1. **Via GitHub Actions**: Push a tag `chrome-extension-v*` or use workflow dispatch
+2. **Via Script**: Run `./scripts/release-extension.sh [patch|minor|major|prerelease]`
+3. **Manual Process**: See `docs/RELEASE.md` for detailed instructions
+
+The release process automatically:
+
+- Bumps version in `package.json` (manifest.ts reads from it)
+- Generates changelog from conventional commits
+- Creates GitHub release with extension ZIP
+- Tags the commit appropriately
 
 ## Important Implementation Notes
 

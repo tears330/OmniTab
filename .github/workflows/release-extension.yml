@@ -1,0 +1,165 @@
+name: Release Chrome Extension
+
+on:
+  push:
+    tags:
+      - 'chrome-extension-v*'
+  workflow_dispatch:
+    inputs:
+      release_type:
+        description: 'Release type'
+        required: true
+        default: 'patch'
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+          - prerelease
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'pnpm'
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: 8
+          run_install: false
+
+      - name: Get pnpm store directory
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_ENV
+
+      - name: Setup pnpm cache
+        uses: actions/cache@v3
+        with:
+          path: ${{ env.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run tests
+        run: pnpm test:extension
+
+      - name: Run linting
+        run: pnpm lint:extension
+
+      - name: Build extension
+        run: pnpm build:extension
+
+      - name: Get version from tag or bump version
+        id: version
+        run: |
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            # Extract version from tag
+            VERSION=${GITHUB_REF#refs/tags/chrome-extension-v}
+            echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
+          else
+            # Bump version based on input
+            pnpm nx release version --projects=chrome-extension --specifier=${{ github.event.inputs.release_type }}
+            VERSION=$(node -p "require('./apps/chrome-extension/package.json').version")
+            echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Create release package
+        run: |
+          mkdir -p releases
+          cd dist/apps/chrome-extension
+          zip -r "../../../releases/chrome-extension-v${{ steps.version.outputs.VERSION }}.zip" . \
+            -x "*.map" \
+            -x "*.DS_Store" \
+            -x "*/.git/*" \
+            -x "*/node_modules/*"
+
+      - name: Generate changelog
+        id: changelog
+        run: |
+          pnpm nx release changelog --projects=chrome-extension --version=${{ steps.version.outputs.VERSION }}
+          
+          # Extract changelog for this version
+          CHANGELOG_FILE="apps/chrome-extension/CHANGELOG.md"
+          if [ -f "$CHANGELOG_FILE" ]; then
+            RELEASE_NOTES=$(awk "/^## ${{ steps.version.outputs.VERSION }}/, /^## [0-9]/" "$CHANGELOG_FILE" | head -n -1)
+            echo "RELEASE_NOTES<<EOF" >> $GITHUB_OUTPUT
+            echo "$RELEASE_NOTES" >> $GITHUB_OUTPUT
+            echo "EOF" >> $GITHUB_OUTPUT
+          else
+            echo "RELEASE_NOTES=Release chrome-extension v${{ steps.version.outputs.VERSION }}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Commit version bump (workflow_dispatch only)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add .
+          git commit -m "chore(release): chrome-extension v${{ steps.version.outputs.VERSION }} [skip ci]"
+          git tag -a "chrome-extension-v${{ steps.version.outputs.VERSION }}" -m "Release chrome-extension v${{ steps.version.outputs.VERSION }}"
+          git push origin main
+          git push origin "chrome-extension-v${{ steps.version.outputs.VERSION }}"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: chrome-extension-v${{ steps.version.outputs.VERSION }}
+          name: Chrome Extension v${{ steps.version.outputs.VERSION }}
+          body: ${{ steps.changelog.outputs.RELEASE_NOTES }}
+          files: releases/chrome-extension-v${{ steps.version.outputs.VERSION }}.zip
+          draft: false
+          prerelease: ${{ github.event.inputs.release_type == 'prerelease' }}
+
+      - name: Upload to Chrome Web Store (optional)
+        if: false # Enable when Chrome Web Store API credentials are configured
+        env:
+          CHROME_WEB_STORE_CLIENT_ID: ${{ secrets.CHROME_WEB_STORE_CLIENT_ID }}
+          CHROME_WEB_STORE_CLIENT_SECRET: ${{ secrets.CHROME_WEB_STORE_CLIENT_SECRET }}
+          CHROME_WEB_STORE_REFRESH_TOKEN: ${{ secrets.CHROME_WEB_STORE_REFRESH_TOKEN }}
+          CHROME_WEB_STORE_EXTENSION_ID: ${{ secrets.CHROME_WEB_STORE_EXTENSION_ID }}
+        run: |
+          echo "Chrome Web Store upload would happen here"
+          # npx chrome-webstore-upload-cli@latest upload \
+          #   --source releases/chrome-extension-v${{ steps.version.outputs.VERSION }}.zip \
+          #   --extension-id $CHROME_WEB_STORE_EXTENSION_ID
+
+      - name: Create Pull Request for version bump
+        if: github.event_name == 'workflow_dispatch'
+        uses: peter-evans/create-pull-request@v5
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: 'chore(release): chrome-extension v${{ steps.version.outputs.VERSION }}'
+          title: 'Release: Chrome Extension v${{ steps.version.outputs.VERSION }}'
+          body: |
+            ## 🚀 Chrome Extension Release v${{ steps.version.outputs.VERSION }}
+            
+            This PR contains the version bump and changelog for the Chrome Extension release.
+            
+            ### Changes
+            ${{ steps.changelog.outputs.RELEASE_NOTES }}
+            
+            ### Release Artifacts
+            - 📦 Extension package: `chrome-extension-v${{ steps.version.outputs.VERSION }}.zip`
+            - 🏷️ Version tag: `chrome-extension-v${{ steps.version.outputs.VERSION }}`
+          branch: release/chrome-extension-v${{ steps.version.outputs.VERSION }}
+          delete-branch: true
