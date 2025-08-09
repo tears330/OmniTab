@@ -2,11 +2,12 @@ import {
   BookmarkExtension,
   CoreExtension,
   HistoryExtension,
+  SearchExtension,
   TabExtension,
   TopSitesExtension,
 } from '@omnitab/extensions'
-import { ExtensionRegistry } from '../services/extensionRegistry'
 
+import { ExtensionRegistry } from '../services/extensionRegistry'
 import { settingsService } from '../services/settingsService'
 
 // Initialize extension registry
@@ -23,6 +24,7 @@ async function initializeExtensions() {
     await registry.registerExtension(new HistoryExtension())
     await registry.registerExtension(new BookmarkExtension())
     await registry.registerExtension(new TopSitesExtension())
+    await registry.registerExtension(new SearchExtension())
 
     // All extensions registered successfully
   }

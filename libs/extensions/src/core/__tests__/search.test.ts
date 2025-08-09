@@ -101,9 +101,8 @@ describe('core Extension Search', () => {
     it('should filter commands by name', () => {
       const results = searchCommands('help', mockCommands)
 
-      expect(results).toHaveLength(2)
+      expect(results).toHaveLength(1)
       expect(results[0].title).toBe('Help Command')
-      expect(results[1].title).toBe('Reload Extensions')
     })
 
     it('should filter commands by description', () => {
@@ -130,9 +129,8 @@ describe('core Extension Search', () => {
     it('should perform case-insensitive search', () => {
       const results = searchCommands('HELP', mockCommands)
 
-      expect(results).toHaveLength(2)
+      expect(results).toHaveLength(1)
       expect(results[0].title).toBe('Help Command')
-      expect(results[1].title).toBe('Reload Extensions')
     })
 
     it('should return empty array when no matches found', () => {

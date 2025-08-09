@@ -12,6 +12,9 @@ export * from './core'
 // History Extension - Browser history search and management
 export * from './history'
 
+// Search Extension - Web search with various search engines
+export * from './search'
+
 // Tab Extension - Tab management and search
 export * from './tab'
 

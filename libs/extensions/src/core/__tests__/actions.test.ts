@@ -1,9 +1,9 @@
 import { ExtensionRegistry } from '../../../../../apps/chrome-extension/src/services/extensionRegistry'
-
 import {
   getCommands,
   handleSearchCommands,
   openSettings,
+  openUrl,
   reloadExtensions,
   showHelp,
 } from '../actions'
@@ -21,11 +21,14 @@ const mockChrome = {
 }
 
 // Mock ExtensionRegistry
-jest.mock('../../../../../apps/chrome-extension/src/services/extensionRegistry', () => ({
-  ExtensionRegistry: {
-    getInstance: jest.fn(),
-  },
-}))
+jest.mock(
+  '../../../../../apps/chrome-extension/src/services/extensionRegistry',
+  () => ({
+    ExtensionRegistry: {
+      getInstance: jest.fn(),
+    },
+  }),
+)
 
 global.chrome = mockChrome as any
 
@@ -161,6 +164,62 @@ describe('core Extension Actions', () => {
         success: true,
         data: { message: CORE_MESSAGES.SETTINGS_OPENING },
       })
+    })
+  })
+
+  describe('openUrl', () => {
+    beforeEach(() => {
+      mockChrome.tabs.create.mockClear()
+    })
+
+    it('should open URL in new tab', async () => {
+      const url = 'https://example.com'
+      mockChrome.tabs.create.mockResolvedValue({})
+
+      const result = await openUrl(url)
+
+      expect(mockChrome.tabs.create).toHaveBeenCalledWith({ url })
+      expect(result.success).toBe(true)
+      expect((result.data as any)?.message).toBe(CORE_MESSAGES.URL_OPENED)
+    })
+
+    it('should handle chrome.tabs.create error', async () => {
+      const url = 'https://example.com'
+      const error = new Error('Chrome API error')
+      mockChrome.tabs.create.mockRejectedValue(error)
+
+      const result = await openUrl(url)
+
+      expect(result.success).toBe(false)
+      expect(result.error).toBe('Chrome API error')
+    })
+
+    it('should handle non-Error rejection', async () => {
+      const url = 'https://example.com'
+      mockChrome.tabs.create.mockRejectedValue('Unknown error')
+
+      const result = await openUrl(url)
+
+      expect(result.success).toBe(false)
+      expect(result.error).toBe(CORE_MESSAGES.ACTION_FAILED)
+    })
+
+    it('should work with different URL formats', async () => {
+      const urls = [
+        'https://google.com',
+        'http://localhost:3000',
+        'https://example.com/path?query=1',
+        'https://subdomain.example.com',
+      ]
+
+      mockChrome.tabs.create.mockResolvedValue({})
+
+      for (const url of urls) {
+        const result = await openUrl(url)
+
+        expect(mockChrome.tabs.create).toHaveBeenCalledWith({ url })
+        expect(result.success).toBe(true)
+      }
     })
   })
 })

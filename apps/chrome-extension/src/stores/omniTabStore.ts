@@ -8,14 +8,13 @@ import type {
 import type { Theme } from '../types/settings'
 import { CORE_EXTENSION_ID, CoreCommandId } from '@omnitab/extensions'
 import { clamp, debounce } from 'es-toolkit'
-
 import { create } from 'zustand'
+
 import { getContentBroker, getPopupBroker } from '../services/messageBroker'
 import { performSearch as performSearchService } from '../services/searchService'
 import { settingsBroker } from '../services/settingsBroker'
 import copyToClipboard from '../utils/clipboardUtils'
 import createStoreLogger from '../utils/storeLogger'
-
 import { detectWindowContext, isPopupMode } from '../utils/windowUtils'
 
 type ViewMode = 'normal' | 'learning' | 'popup'
@@ -302,7 +301,9 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
       }
     }
     catch (_error) {
-      get().setError(_error instanceof Error ? _error.message : 'Search failed')
+      get().setError(
+        _error instanceof Error ? _error.message : 'Search failed',
+      )
       get().setLoading(false)
     }
   }, 300),
@@ -363,6 +364,41 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
       return
     }
 
+    // Handle URL results from core extension
+    if (
+      result.type === 'command'
+      && result.metadata?.commandId
+      && result.metadata.url
+    ) {
+      try {
+        const response = await broker.sendActionRequest(
+          'core',
+          result.metadata.commandId as string,
+          actionId,
+          resultId,
+          result.metadata,
+        )
+
+        if (response.success) {
+          // Check if response contains a frontend action
+          const notCloseOverlay = await get().handleFrontendAction(response)
+          if (!notCloseOverlay) {
+            // Default behavior: close the overlay
+            get().close()
+          }
+        }
+        else {
+          get().setError(response.error)
+        }
+      }
+      catch (_error) {
+        get().setError(
+          _error instanceof Error ? _error.message : 'Action failed',
+        )
+      }
+      return
+    }
+
     // Handle regular result actions
     const extensionId = result.id.split('-')[0]
 
@@ -388,7 +424,9 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
       }
     }
     catch (_error) {
-      get().setError(_error instanceof Error ? _error.message : 'Action failed')
+      get().setError(
+        _error instanceof Error ? _error.message : 'Action failed',
+      )
     }
   },
 

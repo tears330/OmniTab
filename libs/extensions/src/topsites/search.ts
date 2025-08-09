@@ -3,10 +3,9 @@
  * Handles searching and filtering top sites using Fuse.js
  */
 
-import type { IFuseOptions } from 'fuse.js'
 import type { SearchResult } from '../../../../apps/chrome-extension/src/types/extension'
-import Fuse from 'fuse.js'
 
+import { performDynamicFuzzySearch } from '../../../../apps/chrome-extension/src/utils/searchUtils'
 import {
   getDomain,
   getFaviconUrl,
@@ -83,33 +82,27 @@ export function filterTopSites(
     return topSites.slice(0, TOPSITES_CONFIG.MAX_RESULTS)
   }
 
-  // Configure Fuse.js for top sites search
-  const fuseOptions: IFuseOptions<chrome.topSites.MostVisitedURL> = {
-    keys: [
+  // Use dynamic fuzzy search with custom getter for domain matching
+  const fuseResults = performDynamicFuzzySearch(
+    query,
+    topSites,
+    [
       { name: 'title', weight: 2 }, // Title is most important
       { name: 'url', weight: 1 }, // URL is secondary
     ],
-    isCaseSensitive: false,
-    threshold: 0.5, // More lenient matching for top sites
-    distance: 100,
-    minMatchCharLength: 1,
-    includeScore: true,
-    shouldSort: true,
-    // Add custom getter for domain matching
-    getFn: (obj, path) => {
-      if (path === 'url') {
-        // Include both full URL and domain for better matching
-        const { url } = obj
-        const domain = getDomain(url)
-        return `${url} ${domain}`
-      }
-      return obj[path as keyof chrome.topSites.MostVisitedURL] as string
+    {
+      // Add custom getter for domain matching
+      getFn: (obj, path) => {
+        if (path === 'url') {
+          // Include both full URL and domain for better matching
+          const { url } = obj
+          const domain = getDomain(url)
+          return `${url} ${domain}`
+        }
+        return obj[path as keyof chrome.topSites.MostVisitedURL] as string
+      },
     },
-  }
-
-  // Create Fuse instance and search
-  const fuse = new Fuse(topSites, fuseOptions)
-  const fuseResults = fuse.search(query)
+  )
 
   // Extract top sites from Fuse results (they're already sorted by relevance)
   const searchResults = fuseResults.map(result => result.item)
