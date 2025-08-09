@@ -227,44 +227,38 @@ const { settings, updateTheme } = useSettings();
 
 ## Release Process
 
-### Quick Release Commands
+### Release Commands
 
 ```bash
-# Interactive release (prompts for type)
-pnpm release:extension
-
-# Specific release types
-pnpm release:extension:patch  # Bug fixes
-pnpm release:extension:minor  # New features
-pnpm release:extension:major  # Breaking changes
-pnpm release:extension:beta   # Beta release
+# Release all projects together
+pnpm release                  # Interactive release (all projects)
+pnpm release:patch           # Patch version (all projects)
+pnpm release:minor           # Minor version (all projects)
+pnpm release:major           # Major version (all projects)
+pnpm release:beta            # Beta version (all projects)
 ```
 
 ### Nx Release Commands
 
 ```bash
-# Version bump only
-pnpm nx release version patch --projects=chrome-extension
-
-# Generate changelog
-pnpm nx release changelog --projects=chrome-extension
-
-# Full release (version + changelog)
-pnpm nx release version patch && pnpm nx release changelog
+# Version and changelog for all projects
+pnpm nx release version patch                    # Version bump all projects
+pnpm nx release changelog                        # Generate all changelogs
+pnpm nx release                                  # Full release (version + changelog)
 ```
 
 ### Automated Release
 
-1. **Via GitHub Actions**: Push a tag `chrome-extension-v*` or use workflow dispatch
-2. **Via Script**: Run `./scripts/release-extension.sh [patch|minor|major|prerelease]`
-3. **Manual Process**: See `docs/RELEASE.md` for detailed instructions
+1. **Via GitHub Actions**: Push any version tag or use workflow dispatch
+2. **Manual Process**: See `docs/RELEASE.md` for detailed instructions
 
 The release process automatically:
 
-- Bumps version in `package.json` (manifest.ts reads from it)
+- Bumps version in `package.json` files for all projects (extension, website, libs)
 - Generates changelog from conventional commits
-- Creates GitHub release with extension ZIP
-- Tags the commit appropriately
+- Creates GitHub release with artifacts
+- Tags commits with project-specific patterns (`{project}-v{version}`)
+- Releases all projects together with coordinated versioning
 
 ## Important Implementation Notes
 

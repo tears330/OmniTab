@@ -49,35 +49,41 @@
   "useInferencePlugins": false,
   "defaultProject": "chrome-extension",
   "release": {
-    "version": {
-      "preVersionCommand": "echo 'Preparing release...'",
-      "generatorOptions": {
-        "specifierSource": "conventional-commits",
-        "fallbackCurrentVersionResolver": "disk",
-        "currentVersionResolver": "disk"
-      },
-      "git": {
-        "commit": true,
-        "commitMessage": "chore(release): publish {projectName} v{version}",
-        "tag": true,
-        "tagMessage": "{projectName} v{version}"
+    "projectsRelationship": "independent",
+    "groups": {
+      "default": {
+        "projects": ["chrome-extension", "website", "extensions"],
+        "version": {
+          "generatorOptions": {
+            "specifierSource": "conventional-commits",
+            "fallbackCurrentVersionResolver": "disk",
+            "currentVersionResolver": "disk"
+          },
+          "git": {
+            "commit": true,
+            "commitMessage": "chore(release): publish {projectName} v{version} [skip ci]",
+            "commitArgs": "--no-verify",
+            "tag": true,
+            "tagMessage": "Release {projectName} v{version}",
+            "stageChanges": true
+          }
+        },
+        "changelog": {
+          "createRelease": "github",
+          "file": "{projectRoot}/CHANGELOG.md",
+          "renderOptions": {
+            "authors": true,
+            "commitReferences": true,
+            "versionTitleDate": true
+          },
+          "git": {
+            "commit": true,
+            "commitMessage": "chore(release): update changelog for {projectName} v{version} [skip ci]",
+            "commitArgs": "--no-verify"
+          }
+        },
+        "releaseTagPattern": "{projectName}-v{version}"
       }
-    },
-    "changelog": {
-      "projectChangelogs": {
-        "createRelease": "github",
-        "file": "{projectRoot}/CHANGELOG.md",
-        "renderOptions": {
-          "authors": true,
-          "commitReferences": true,
-          "versionTitleDate": true
-        }
-      },
-      "git": {
-        "commit": true,
-        "commitMessage": "chore(release): update changelog for {projectName} v{version}"
-      }
-    },
-    "projects": ["chrome-extension"]
+    }
   }
 }

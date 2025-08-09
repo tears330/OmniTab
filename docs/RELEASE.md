@@ -13,17 +13,17 @@ The release process uses Nx Release to manage versioning, changelog generation, 
 - **Major** (X.x.x): Breaking changes or significant updates
 - **Prerelease**: Beta or alpha versions for testing
 
-## Quick Release Commands
+## Release Commands
+
+All releases affect all projects (chrome-extension, website, extensions) together:
 
 ```bash
-# Interactive release (prompts for type)
-pnpm release:extension
-
-# Specific release types
-pnpm release:extension:patch  # Bug fixes
-pnpm release:extension:minor  # New features
-pnpm release:extension:major  # Breaking changes
-pnpm release:extension:beta   # Beta release
+# Release all projects together
+pnpm release                  # Interactive release for all projects
+pnpm release:patch           # Patch version for all projects
+pnpm release:minor           # Minor version for all projects
+pnpm release:major           # Major version for all projects
+pnpm release:beta            # Beta version for all projects
 ```
 
 ## Manual Release Process
