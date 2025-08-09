@@ -1,0 +1,104 @@
+{
+  "$schema": "../node_modules/nx/schemas/nx-release.schema.json",
+  "groups": {
+    "default": {
+      "projects": ["chrome-extension"],
+      "version": {
+        "generator": "@nx/js:release-version",
+        "generatorOptions": {
+          "specifierSource": "conventional-commits",
+          "fallbackCurrentVersionResolver": "disk"
+        }
+      },
+      "changelog": {
+        "createRelease": "github",
+        "file": "apps/chrome-extension/CHANGELOG.md",
+        "renderOptions": {
+          "authors": true,
+          "commitReferences": true,
+          "versionTitleDate": true
+        },
+        "conventionalCommits": {
+          "types": {
+            "feat": {
+              "changelog": {
+                "title": "🚀 Features",
+                "hidden": false
+              }
+            },
+            "fix": {
+              "changelog": {
+                "title": "🐛 Bug Fixes",
+                "hidden": false
+              }
+            },
+            "perf": {
+              "changelog": {
+                "title": "⚡ Performance Improvements",
+                "hidden": false
+              }
+            },
+            "refactor": {
+              "changelog": {
+                "title": "♻️ Code Refactoring",
+                "hidden": false
+              }
+            },
+            "docs": {
+              "changelog": {
+                "title": "📝 Documentation",
+                "hidden": false
+              }
+            },
+            "style": {
+              "changelog": {
+                "title": "💄 Styles",
+                "hidden": false
+              }
+            },
+            "test": {
+              "changelog": {
+                "title": "✅ Tests",
+                "hidden": false
+              }
+            },
+            "build": {
+              "changelog": {
+                "title": "📦 Build System",
+                "hidden": false
+              }
+            },
+            "ci": {
+              "changelog": {
+                "title": "🎡 Continuous Integration",
+                "hidden": false
+              }
+            },
+            "chore": {
+              "changelog": {
+                "title": "🔧 Miscellaneous Chores",
+                "hidden": false
+              }
+            },
+            "revert": {
+              "changelog": {
+                "title": "⏪ Reverts",
+                "hidden": false
+              }
+            }
+          }
+        }
+      },
+      "releaseTagPattern": "chrome-extension-v{version}"
+    }
+  },
+  "git": {
+    "commit": true,
+    "commitMessage": "chore(release): publish chrome-extension v{version} [skip ci]",
+    "commitArgs": "--no-verify",
+    "tag": true,
+    "tagMessage": "Release chrome-extension v{version}",
+    "stageChanges": true
+  },
+  "versionPlans": false
+}

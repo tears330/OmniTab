@@ -40,14 +40,44 @@
       "!{projectRoot}/**/*.test.tsx",
       "!{projectRoot}/**/__tests__/**/*"
     ],
-    "sharedGlobals": [
-      "{workspaceRoot}/tsconfig.json"
-    ]
+    "sharedGlobals": ["{workspaceRoot}/tsconfig.json"]
   },
   "workspaceLayout": {
     "appsDir": "apps",
     "libsDir": "libs"
   },
   "useInferencePlugins": false,
-  "defaultProject": "chrome-extension"
+  "defaultProject": "chrome-extension",
+  "release": {
+    "version": {
+      "preVersionCommand": "echo 'Preparing release...'",
+      "generatorOptions": {
+        "specifierSource": "conventional-commits",
+        "fallbackCurrentVersionResolver": "disk",
+        "currentVersionResolver": "disk"
+      },
+      "git": {
+        "commit": true,
+        "commitMessage": "chore(release): publish {projectName} v{version}",
+        "tag": true,
+        "tagMessage": "{projectName} v{version}"
+      }
+    },
+    "changelog": {
+      "projectChangelogs": {
+        "createRelease": "github",
+        "file": "{projectRoot}/CHANGELOG.md",
+        "renderOptions": {
+          "authors": true,
+          "commitReferences": true,
+          "versionTitleDate": true
+        }
+      },
+      "git": {
+        "commit": true,
+        "commitMessage": "chore(release): update changelog for {projectName} v{version}"
+      }
+    },
+    "projects": ["chrome-extension"]
+  }
 }
