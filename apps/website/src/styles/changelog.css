@@ -1,0 +1,103 @@
+@reference "tailwindcss";
+
+/* Changelog content styling using Tailwind CSS utilities */
+
+/* Headers with gradient and visual elements */
+.changelog-content h3 {
+  @apply flex items-center gap-3 text-xl font-semibold mt-8 mb-4 text-white;
+}
+
+.changelog-content h3:before {
+  content: '';
+  @apply w-1 h-6 rounded-full flex-shrink-0;
+  background: linear-gradient(to bottom, #60a5fa, #a855f7);
+}
+
+.changelog-content h2 {
+  @apply text-2xl font-bold mt-10 mb-6;
+  background: linear-gradient(to right, #60a5fa, #a855f7);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Enhanced list styling */
+.changelog-content ul {
+  @apply list-none my-6 p-0 flex flex-col gap-3;
+}
+
+.changelog-content li {
+  @apply relative pl-8 text-gray-300 text-lg leading-relaxed transition-all duration-200;
+}
+
+.changelog-content li:hover {
+  @apply text-white;
+  transform: translateX(0.25rem);
+}
+
+.changelog-content li:before {
+  content: '';
+  @apply absolute left-0 top-3 w-1.5 h-1.5 bg-blue-400 rounded-full;
+  transform: translateY(-50%);
+}
+
+/* Enhanced strong/bold styling */
+.changelog-content strong {
+  @apply text-white font-semibold bg-indigo-500/10 px-1.5 py-0.5 rounded text-sm lowercase border border-indigo-500/20;
+}
+
+/* Links styling */
+.changelog-content a {
+  @apply text-blue-400 underline transition-colors duration-200;
+  text-decoration-style: dotted;
+  text-underline-offset: 0.125rem;
+}
+
+.changelog-content a:hover {
+  @apply text-purple-400;
+}
+
+/* Code styling */
+.changelog-content code {
+  @apply bg-white/10 backdrop-blur border border-white/10 px-2 py-1 rounded text-sm text-indigo-300 font-mono;
+}
+
+/* Paragraph styling */
+.changelog-content p {
+  @apply my-6 text-gray-300 text-lg leading-relaxed;
+}
+
+/* Enhanced animations */
+.changelog-content {
+  animation: fadeInUp 0.6s ease-out;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Responsive adjustments */
+@media (max-width: 640px) {
+  .changelog-content h3 {
+    @apply text-lg gap-2;
+  }
+  
+  .changelog-content h3:before {
+    @apply w-0.5 h-5;
+  }
+  
+  .changelog-content li {
+    @apply pl-6 text-base;
+  }
+  
+  .changelog-content li:before {
+    @apply w-1 h-1;
+  }
+}
