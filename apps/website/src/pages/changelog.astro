@@ -22,24 +22,44 @@ import { Changelog as ChangelogComponent } from '../components/Changelog'
 
 <style>
   :global(.changelog-content h3) {
-    @apply flex items-center gap-2;
+    display: flex;
+    align-items: center;
+    column-gap: 0.5rem;
   }
   
   :global(.changelog-content h3:before) {
     content: '';
-    @apply w-1 h-6 bg-gradient-to-b from-primary to-secondary rounded-full;
+    width: 0.25rem;
+    height: 1.5rem;
+    background: linear-gradient(to bottom, #3b82f6, #8b5cf6);
+    border-radius: 9999px;
   }
 
   :global(.changelog-entry) {
-    @apply relative pl-8 pb-8 border-l-2 border-gray-200 dark:border-gray-700;
+    position: relative;
+    padding-left: 2rem;
+    padding-bottom: 2rem;
+    border-left: 2px solid #e5e7eb;
   }
 
   :global(.changelog-entry:before) {
     content: '';
-    @apply absolute left-[-9px] top-2 w-4 h-4 bg-primary rounded-full;
+    position: absolute;
+    left: -9px;
+    top: 0.5rem;
+    width: 1rem;
+    height: 1rem;
+    background-color: #3b82f6;
+    border-radius: 50%;
   }
 
   :global(.changelog-entry:last-child) {
-    @apply border-l-0;
+    border-left: 0;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :global(.changelog-entry) {
+      border-left-color: #374151;
+    }
   }
 </style>
