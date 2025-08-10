@@ -73,19 +73,44 @@ class ReleaseManager {
   ): string {
     console.log('📝 Generating changelog...')
 
-    // Get commits since last version
-    const gitLog = this.exec(
-      `git log v${previousVersion}..HEAD --pretty=format:"%H|%s|%b" --no-merges`,
-      false,
-    )
+    // Get commits since last version - use a delimiter that won't appear in commit messages
+    let gitLog = ''
+    try {
+      gitLog = this.exec(
+        `git log v${previousVersion}..HEAD --pretty=format:"%H<<DELIM>>%s<<DELIM>>%b<<END>>" --no-merges`,
+        false,
+      )
+    }
+    catch (_error) {
+      console.log(`⚠️ Could not get commits since v${previousVersion}, trying without v prefix...`)
+      try {
+        gitLog = this.exec(
+          `git log ${previousVersion}..HEAD --pretty=format:"%H<<DELIM>>%s<<DELIM>>%b<<END>>" --no-merges`,
+          false,
+        )
+      }
+      catch {
+        console.log('⚠️ No previous commits found, generating empty changelog')
+        return `## v${version}\n*${new Date().toISOString().split('T')[0]}*\n\nInitial release\n`
+      }
+    }
+
+    if (!gitLog) {
+      return `## v${version}\n*${new Date().toISOString().split('T')[0]}*\n\nNo changes in this release\n`
+    }
 
     const commits = gitLog
-      .split('\n')
+      .split('<<END>>')
       .filter(Boolean)
-      .map((line) => {
-        const [hash, subject, body] = line.split('|')
-        return { hash, subject, body: body || '' }
+      .map((entry) => {
+        const parts = entry.split('<<DELIM>>')
+        return {
+          hash: (parts[0] || '').trim(),
+          subject: (parts[1] || '').trim(),
+          body: (parts[2] || '').trim(),
+        }
       })
+      .filter(commit => commit.hash && commit.subject) // Filter out invalid commits
 
     // Parse commits by type
     const changes: Record<
@@ -103,7 +128,15 @@ class ReleaseManager {
 
     const typeRegex = /^(\w+)(?:\(([^)]+)\))?:\s(.+)$/
 
+    // If no valid commits, return a basic changelog
+    if (commits.length === 0) {
+      return `## v${version}\n*${new Date().toISOString().split('T')[0]}*\n\nMinor updates and improvements\n`
+    }
+
     commits.forEach((commit) => {
+      if (!commit.subject)
+        return // Skip if no subject
+
       const match = commit.subject.match(typeRegex)
       if (match) {
         const [, type, scope, description] = match
@@ -113,7 +146,7 @@ class ReleaseManager {
           hash: commit.hash.substring(0, 7),
         }
 
-        if (commit.body.includes('BREAKING CHANGE')) {
+        if (commit.body && commit.body.includes('BREAKING CHANGE')) {
           changes.breaking.push(change)
         }
         else if (changes[type]) {
@@ -257,33 +290,10 @@ class ReleaseManager {
     console.log('✅ Updated website changelog')
   }
 
-  private updateManifestVersion(version: string, dryRun = false): void {
-    const manifestPath = path.join(
-      this.rootDir,
-      'apps/chrome-extension/public/manifest.json',
-    )
-
-    if (!fs.existsSync(manifestPath)) {
-      console.log('⚠️ manifest.json not found, skipping...')
-      return
-    }
-
-    if (dryRun) {
-      console.log(`[DRY RUN] Would update manifest.json to version ${version}`)
-      return
-    }
-
-    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
-    manifest.version = version
-    fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
-    console.log(`✅ Updated manifest.json version to ${version}`)
-  }
-
   private commitChanges(version: string, dryRun = false): void {
     const files = [
       'package.json',
       'apps/chrome-extension/package.json',
-      'apps/chrome-extension/public/manifest.json',
       'apps/website/package.json',
       'libs/extensions/package.json',
       'CHANGELOG.md',
@@ -350,8 +360,8 @@ class ReleaseManager {
               'GitHub Actions will now build and publish the release.',
             )
           }
-          catch (error) {
-            console.error('❌ Failed to push to remote:', error)
+          catch (_error) {
+            console.error('❌ Failed to push to remote:', _error)
           }
         }
         else {
@@ -423,27 +433,24 @@ class ReleaseManager {
       const finalVersion = workspaceVersion || newVersion
       console.log(`✅ Versions updated to: ${finalVersion}\n`)
 
-      // Step 2: Update manifest.json manually
-      this.updateManifestVersion(finalVersion, options.dryRun)
-
-      // Step 3: Generate our custom changelog
+      // Step 2: Generate our custom changelog
       const changelogEntry = this.generateChangelog(
         finalVersion,
         previousTag.replace('v', ''),
         options.dryRun,
       )
 
-      // Step 4: Update changelog files
+      // Step 3: Update changelog files
       this.updateChangelogFile(changelogEntry, options.dryRun)
       this.updateWebsiteChangelog(finalVersion, changelogEntry, options.dryRun)
 
-      // Step 5: Commit all changes
+      // Step 4: Commit all changes
       this.commitChanges(finalVersion, options.dryRun)
 
-      // Step 6: Create git tag
+      // Step 5: Create git tag
       this.createGitTag(finalVersion, options.dryRun)
 
-      // Step 7: Push to remote
+      // Step 6: Push to remote
       await this.pushToRemote(finalVersion, options.dryRun)
 
       if (options.dryRun) {
@@ -451,8 +458,8 @@ class ReleaseManager {
         console.log(`Would have released version ${finalVersion}`)
       }
     }
-    catch (error) {
-      console.error('❌ Release failed:', error)
+    catch (_error) {
+      console.error('❌ Release failed:', _error)
       process.exit(1)
     }
   }
