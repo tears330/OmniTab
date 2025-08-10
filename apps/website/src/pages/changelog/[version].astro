@@ -1,0 +1,60 @@
+---
+import BaseLayout from '../../components/BaseLayout.astro'
+import VersionChangelogPage from '../../components/VersionChangelogPage'
+
+interface ChangelogEntry {
+  version: string
+  date: string
+  content: string
+}
+
+export async function getStaticPaths() {
+  // Read changelog entries to generate static paths
+  const fs = await import('node:fs')
+  const path = await import('node:path')
+  
+  let changelog = []
+  try {
+    // Use file system to read the changelog.json file during build
+    // Check multiple possible paths since build context may vary
+    let changelogPath
+    const possiblePaths = [
+      './apps/website/public/changelog.json',
+      './public/changelog.json',
+      '../../public/changelog.json'
+    ]
+    
+    let changelogData
+    for (const pathToTry of possiblePaths) {
+      try {
+        changelogPath = path.resolve(pathToTry)
+        changelogData = fs.readFileSync(changelogPath, 'utf8')
+        break
+      } catch {
+        // Continue to next path
+      }
+    }
+    
+    if (changelogData) {
+      changelog = JSON.parse(changelogData)
+    }
+  } catch (error) {
+    console.warn('Could not read changelog.json:', error)
+    // Fallback to empty array if file doesn't exist
+    changelog = []
+  }
+
+  // Generate paths for each version
+  return changelog.map((entry: ChangelogEntry) => ({
+    params: { version: entry.version },
+    props: { entry }
+  }))
+}
+
+const { entry } = Astro.props
+const { version } = Astro.params
+---
+
+<BaseLayout title={`Changelog v${version} - OmniTab`}>
+  <VersionChangelogPage entry={entry} client:load />
+</BaseLayout>

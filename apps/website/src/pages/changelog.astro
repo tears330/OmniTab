@@ -1,65 +1,8 @@
 ---
 import BaseLayout from '../components/BaseLayout.astro'
-import { Changelog as ChangelogComponent } from '../components/Changelog'
+import ChangelogPage from '../components/ChangelogPage'
 ---
 
 <BaseLayout title="Changelog - OmniTab">
-  <main class="container mx-auto px-4 py-16 max-w-4xl">
-    <header class="text-center mb-12">
-      <h1 class="text-5xl font-bold mb-4 bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-        Changelog
-      </h1>
-      <p class="text-xl text-gray-600 dark:text-gray-400">
-        Track the evolution of OmniTab with every update
-      </p>
-    </header>
-
-    <div class="divider"></div>
-
-    <ChangelogComponent client:load />
-  </main>
+  <ChangelogPage client:load />
 </BaseLayout>
-
-<style>
-  :global(.changelog-content h3) {
-    display: flex;
-    align-items: center;
-    column-gap: 0.5rem;
-  }
-  
-  :global(.changelog-content h3:before) {
-    content: '';
-    width: 0.25rem;
-    height: 1.5rem;
-    background: linear-gradient(to bottom, #3b82f6, #8b5cf6);
-    border-radius: 9999px;
-  }
-
-  :global(.changelog-entry) {
-    position: relative;
-    padding-left: 2rem;
-    padding-bottom: 2rem;
-    border-left: 2px solid #e5e7eb;
-  }
-
-  :global(.changelog-entry:before) {
-    content: '';
-    position: absolute;
-    left: -9px;
-    top: 0.5rem;
-    width: 1rem;
-    height: 1rem;
-    background-color: #3b82f6;
-    border-radius: 50%;
-  }
-
-  :global(.changelog-entry:last-child) {
-    border-left: 0;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :global(.changelog-entry) {
-      border-left-color: #374151;
-    }
-  }
-</style>
