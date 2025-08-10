@@ -116,6 +116,13 @@ jobs:
         
       - name: Generate comprehensive release notes
         run: |
+          # Extract changelog for this version if it exists
+          if [ -f CHANGELOG.md ]; then
+            CHANGELOG_CONTENT=$(awk '/^## v${{ steps.package_version.outputs.version }}/{flag=1; next} /^## v/{flag=0} flag' CHANGELOG.md)
+          else
+            CHANGELOG_CONTENT=""
+          fi
+          
           cat > release_notes.md << EOF
           ## 🚀 OmniTab Chrome Extension v${{ steps.package_version.outputs.version }}
           
@@ -126,6 +133,8 @@ jobs:
           4. Enable "Developer mode" in the top right
           5. Click "Load unpacked" and select the extracted folder
           6. Use Ctrl/Cmd+Shift+K to open OmniTab
+          
+          ${CHANGELOG_CONTENT}
           
           ### 🔍 Quality Metrics
           - ✅ All tests passing with comprehensive coverage
@@ -142,9 +151,6 @@ jobs:
           
           ### 📊 Test Coverage
           Coverage report included in \`omnitab-with-coverage.zip\` for detailed analysis.
-          
-          ### 🔄 Changes
-          See commit history for detailed changes in this release.
           
           ---
           🤖 Generated with [Claude Code](https://claude.ai/code)

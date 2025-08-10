@@ -1,0 +1,45 @@
+---
+import Layout from '../layouts/Layout.astro'
+import { Changelog } from '../components/Changelog'
+---
+
+<Layout title="Changelog - OmniTab">
+  <main class="container mx-auto px-4 py-16 max-w-4xl">
+    <header class="text-center mb-12">
+      <h1 class="text-5xl font-bold mb-4 bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+        Changelog
+      </h1>
+      <p class="text-xl text-gray-600 dark:text-gray-400">
+        Track the evolution of OmniTab with every update
+      </p>
+    </header>
+
+    <div class="divider"></div>
+
+    <Changelog client:load />
+  </main>
+</Layout>
+
+<style>
+  :global(.changelog-content h3) {
+    @apply flex items-center gap-2;
+  }
+  
+  :global(.changelog-content h3:before) {
+    content: '';
+    @apply w-1 h-6 bg-gradient-to-b from-primary to-secondary rounded-full;
+  }
+
+  :global(.changelog-entry) {
+    @apply relative pl-8 pb-8 border-l-2 border-gray-200 dark:border-gray-700;
+  }
+
+  :global(.changelog-entry:before) {
+    content: '';
+    @apply absolute left-[-9px] top-2 w-4 h-4 bg-primary rounded-full;
+  }
+
+  :global(.changelog-entry:last-child) {
+    @apply border-l-0;
+  }
+</style>

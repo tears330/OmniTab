@@ -1,0 +1,21 @@
+{
+  "preset": "conventionalcommits",
+  "releaseCommitMessageFormat": "chore(release): {{currentTag}}",
+  "types": [
+    { "type": "feat", "section": "✨ New", "hidden": false },
+    { "type": "fix", "section": "🐞 Fixes", "hidden": false },
+    { "type": "perf", "section": "💎 Improvements", "hidden": false },
+    { "type": "enhance", "section": "💎 Improvements", "hidden": false },
+    { "type": "refactor", "section": "💎 Improvements", "hidden": false },
+    { "type": "docs", "section": "📚 Documentation", "hidden": false },
+    { "type": "style", "section": "🎨 Styling", "hidden": true },
+    { "type": "test", "section": "🧪 Testing", "hidden": true },
+    { "type": "build", "section": "🔧 Build System", "hidden": true },
+    { "type": "ci", "section": "⚙️ CI/CD", "hidden": true },
+    { "type": "chore", "section": "🔧 Maintenance", "hidden": true },
+    { "type": "revert", "section": "⏪ Reverts", "hidden": false }
+  ],
+  "commitUrlFormat": "https://github.com/zhangzhongyuan/OmniTab/commit/{{hash}}",
+  "compareUrlFormat": "https://github.com/zhangzhongyuan/OmniTab/compare/{{previousTag}}...{{currentTag}}",
+  "userUrlFormat": "https://github.com/{{user}}"
+}

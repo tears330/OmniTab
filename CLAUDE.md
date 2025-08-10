@@ -54,6 +54,13 @@ omnitab/
 │       │   ├── bookmark/  # Bookmarks
 │       │   └── topsites/  # Most visited sites
 │       └── package.json   # @omnitab/extensions
+├── scripts/
+│   └── release.ts         # Automated release script
+├── .github/
+│   └── workflows/
+│       └── release.yml    # GitHub Actions release workflow
+├── CHANGELOG.md           # Auto-generated changelog
+├── CONTRIBUTING.md        # Contribution guidelines
 └── nx.json                # Nx configuration
 ```
 
@@ -227,10 +234,52 @@ const { settings, updateTheme } = useSettings();
 
 ## Release Process
 
-1. Create release branch: `git checkout -b release/v<VERSION>`
-2. Bump version: `pnpm version patch|minor|major`
-3. Create PR: `gh pr create --title "Release v<VERSION>"`
-4. Merge and tag for automated release
+### Automated Release Flow
+
+We use semantic versioning with automated changelog generation from conventional commits:
+
+```bash
+# Release Commands
+pnpm release:dry      # Preview changes without committing
+pnpm release:patch    # Bug fixes (0.0.X)
+pnpm release:minor    # New features (0.X.0)
+pnpm release:major    # Breaking changes (X.0.0)
+```
+
+### What Happens During Release
+
+1. **Version Update**: Bumps version in all package.json files
+2. **Changelog Generation**: Creates changelog from conventional commits
+3. **Website Update**: Updates `apps/website/public/changelog.json`
+4. **Git Operations**: Creates release commit and tag
+5. **GitHub Actions**: Tag triggers workflow to build and publish
+
+### Commit Convention
+
+Follow [Conventional Commits](https://www.conventionalcommits.org/) for automatic changelog generation:
+
+```
+<type>(<scope>): <subject>
+```
+
+**Types → Changelog Sections:**
+
+- `feat` → ✨ New
+- `fix` → 🐞 Fixes
+- `perf`, `enhance`, `refactor` → 💎 Improvements
+- `docs` → 📚 Documentation (included in changelog)
+- `style`, `test`, `build`, `ci`, `chore` → Not in user changelog
+
+**Scopes:** extension, tab, history, bookmark, website, settings, search, etc.
+
+**Example:**
+
+```bash
+feat(tab): add multi-tab selection with shift+click
+fix(search): improve fuzzy matching for non-latin characters
+```
+
+See `CONTRIBUTING.md` for detailed commit guidelines.
 
 ## Important Implementation Notes
 
@@ -296,3 +345,92 @@ const { settings, updateTheme } = useSettings();
 - Use message broker for communication
 - Follow eslint rules (no semicolons!)
 - Test edge cases
+- The project uses `pnpm` as package manager
+
+## Commit Rules for AI Assistants
+
+When making commits, YOU MUST follow the conventional commit format:
+
+### Required Format
+
+```
+<type>(<scope>): <subject>
+```
+
+### Common Commit Types for Your Work
+
+**Feature Implementation:**
+
+```bash
+feat(extension): implement dark mode toggle
+feat(tab): add keyboard shortcut for tab grouping
+feat(search): integrate advanced fuzzy search algorithm
+```
+
+**Bug Fixes:**
+
+```bash
+fix(popup): resolve ESC key not closing popup window
+fix(settings): correct theme persistence issue
+fix(search): handle special characters in search query
+```
+
+**Performance/Improvements:**
+
+```bash
+perf(search): optimize search index building
+enhance(ui): improve loading state animations
+refactor(settings): simplify settings service architecture
+```
+
+**Documentation:**
+
+```bash
+docs: update README with new features
+docs(api): add message broker documentation
+docs: clarify commit convention in CONTRIBUTING.md
+```
+
+**Maintenance:**
+
+```bash
+chore: update dependencies
+chore(deps): bump vite to latest version
+test(tab): add unit tests for tab manager
+style: format code with prettier
+```
+
+### Rules You MUST Follow
+
+1. **Always use conventional commits** - Every commit must follow the format
+2. **Use appropriate scope** - Match the area you're modifying (extension, tab, history, etc.)
+3. **Write clear subjects** - Be specific about what changed
+4. **Use present tense** - "add" not "added", "fix" not "fixed"
+5. **No period at end** - Don't end the subject with a period
+6. **Lowercase subject** - Start with lowercase letter
+7. **Under 50 characters** - Keep subject line concise
+
+### Breaking Changes
+
+If making breaking changes, include in the commit body:
+
+```bash
+feat(api): redesign message broker interface
+
+BREAKING CHANGE: The message broker now returns promises instead of callbacks
+```
+
+### Multi-line Commits
+
+For complex changes:
+
+```bash
+fix(search): improve fuzzy matching for non-latin characters
+
+The previous implementation didn't properly handle Unicode characters,
+causing search to fail for users with non-English keyboards.
+
+Fixes #89
+```
+
+**IMPORTANT**: These commit messages directly generate the user-facing changelog. Write them as if explaining to end users what changed and why it matters to them.
