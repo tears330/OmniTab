@@ -7,23 +7,17 @@ import * as semver from 'semver'
 import yargs from 'yargs'
 import { hideBin } from 'yargs/helpers'
 
-interface ChangelogEntry {
-  version: string
-  date: string
-  content: string
-}
-
 class ReleaseManager {
   private rootDir: string
   private changelogPath: string
-  private websiteChangelogPath: string
+  private websiteChangelogDir: string
 
   constructor() {
     this.rootDir = process.cwd()
     this.changelogPath = path.join(this.rootDir, 'CHANGELOG.md')
-    this.websiteChangelogPath = path.join(
+    this.websiteChangelogDir = path.join(
       this.rootDir,
-      'apps/website/public/changelog.json',
+      'apps/website/src/content/changelog',
     )
   }
 
@@ -262,44 +256,34 @@ class ReleaseManager {
     console.log('✅ Updated CHANGELOG.md')
   }
 
-  private updateWebsiteChangelog(
+  private createChangelogMarkdownFile(
     version: string,
     content: string,
     dryRun = false,
   ): void {
     if (dryRun) {
-      console.log('[DRY RUN] Would update website changelog')
+      console.log('[DRY RUN] Would create changelog markdown file')
       return
     }
 
     // Ensure directory exists
-    const websiteContentDir = path.dirname(this.websiteChangelogPath)
-    if (!fs.existsSync(websiteContentDir)) {
-      fs.mkdirSync(websiteContentDir, { recursive: true })
+    if (!fs.existsSync(this.websiteChangelogDir)) {
+      fs.mkdirSync(this.websiteChangelogDir, { recursive: true })
     }
 
-    let changelog: ChangelogEntry[] = []
-    if (fs.existsSync(this.websiteChangelogPath)) {
-      changelog = JSON.parse(
-        fs.readFileSync(this.websiteChangelogPath, 'utf8'),
-      )
-    }
+    const date = new Date().toISOString()
+    const markdownFilePath = path.join(this.websiteChangelogDir, `${version}.md`)
 
-    // Add new entry at the beginning
-    changelog.unshift({
-      version,
-      date: new Date().toISOString(),
-      content,
-    })
+    const markdownContent = `---
+version: "${version}"
+date: ${date}
+title: "Version ${version}"
+---
 
-    // Keep only last 20 entries
-    changelog = changelog.slice(0, 20)
+${content}`
 
-    fs.writeFileSync(
-      this.websiteChangelogPath,
-      JSON.stringify(changelog, null, 2),
-    )
-    console.log('✅ Updated website changelog')
+    fs.writeFileSync(markdownFilePath, markdownContent)
+    console.log(`✅ Created changelog markdown file: ${version}.md`)
   }
 
   private commitChanges(version: string, dryRun = false): void {
@@ -309,7 +293,7 @@ class ReleaseManager {
       'apps/website/package.json',
       'libs/extensions/package.json',
       'CHANGELOG.md',
-      'apps/website/public/changelog.json',
+      `apps/website/src/content/changelog/${version}.md`,
     ]
 
     // Filter out files that don't exist
@@ -463,7 +447,7 @@ class ReleaseManager {
 
       // Step 3: Update changelog files
       this.updateChangelogFile(changelogEntry, options.dryRun)
-      this.updateWebsiteChangelog(finalVersion, changelogContent, options.dryRun)
+      this.createChangelogMarkdownFile(finalVersion, changelogContent, options.dryRun)
 
       // Step 4: Commit all changes
       this.commitChanges(finalVersion, options.dryRun)

@@ -1,7 +1,0 @@
-[
-  {
-    "version": "0.11.0",
-    "date": "2025-08-10T16:17:10.925Z",
-    "content": "### ✨ New\n\n- **search**: add fuzzy search with url detection\n- **release**: add automated release system with nx\n\n### 🐞 Fixes\n\n- **release**: rename version option to avoid yargs conflict\n- **website**: replace changelog page to standard css\n- **website**: replace tailwind utilities with vanilla css"
-  }
-]
