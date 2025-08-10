@@ -461,10 +461,11 @@ class ReleaseManager {
 // CLI
 (async () => {
   const options = await yargs(hideBin(process.argv))
-    .option('version', {
+    .version(false) // Disable yargs built-in version
+    .option('release', {
       description: 'Version type (patch, minor, major) or specific version',
       type: 'string',
-      alias: 'v',
+      alias: 'r',
       default: 'patch',
     })
     .option('dry-run', {
@@ -484,7 +485,7 @@ class ReleaseManager {
 
   const manager = new ReleaseManager()
   await manager.release({
-    version: options.version,
+    version: options.release,
     dryRun: options['dry-run'],
     verbose: options.verbose,
   })

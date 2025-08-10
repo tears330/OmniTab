@@ -34,10 +34,10 @@
     "graph": "nx graph",
     "preinstall": "npx only-allow pnpm",
     "prepare": "husky install",
-    "release:dry": "tsx scripts/release.ts --version patch --dry-run",
-    "release:patch": "tsx scripts/release.ts --version patch",
-    "release:minor": "tsx scripts/release.ts --version minor",
-    "release:major": "tsx scripts/release.ts --version major"
+    "release:dry": "tsx scripts/release.ts --release patch --dry-run",
+    "release:patch": "tsx scripts/release.ts --release patch",
+    "release:minor": "tsx scripts/release.ts --release minor",
+    "release:major": "tsx scripts/release.ts --release major"
   },
   "dependencies": {
     "@fortawesome/fontawesome-svg-core": "^7.0.0",
