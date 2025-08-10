@@ -1,9 +1,9 @@
 ---
-import Layout from '../layouts/Layout.astro'
-import { Changelog } from '../components/Changelog'
+import BaseLayout from '../components/BaseLayout.astro'
+import { Changelog as ChangelogComponent } from '../components/Changelog'
 ---
 
-<Layout title="Changelog - OmniTab">
+<BaseLayout title="Changelog - OmniTab">
   <main class="container mx-auto px-4 py-16 max-w-4xl">
     <header class="text-center mb-12">
       <h1 class="text-5xl font-bold mb-4 bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
@@ -16,9 +16,9 @@ import { Changelog } from '../components/Changelog'
 
     <div class="divider"></div>
 
-    <Changelog client:load />
+    <ChangelogComponent client:load />
   </main>
-</Layout>
+</BaseLayout>
 
 <style>
   :global(.changelog-content h3) {

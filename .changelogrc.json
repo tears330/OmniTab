@@ -15,7 +15,7 @@
     { "type": "chore", "section": "🔧 Maintenance", "hidden": true },
     { "type": "revert", "section": "⏪ Reverts", "hidden": false }
   ],
-  "commitUrlFormat": "https://github.com/zhangzhongyuan/OmniTab/commit/{{hash}}",
-  "compareUrlFormat": "https://github.com/zhangzhongyuan/OmniTab/compare/{{previousTag}}...{{currentTag}}",
+  "commitUrlFormat": "https://github.com/tears330/OmniTab/commit/{{hash}}",
+  "compareUrlFormat": "https://github.com/tears330/OmniTab/compare/{{previousTag}}...{{currentTag}}",
   "userUrlFormat": "https://github.com/{{user}}"
 }

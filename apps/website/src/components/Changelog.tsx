@@ -60,6 +60,7 @@ export function Changelog() {
 
             <div
               className="prose prose-lg changelog-content max-w-none"
+              // eslint-disable-next-line react-dom/no-dangerously-set-innerhtml
               dangerouslySetInnerHTML={{
                 __html: formatMarkdown(entry.content),
               }}

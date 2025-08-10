@@ -40,14 +40,33 @@
       "!{projectRoot}/**/*.test.tsx",
       "!{projectRoot}/**/__tests__/**/*"
     ],
-    "sharedGlobals": [
-      "{workspaceRoot}/tsconfig.json"
-    ]
+    "sharedGlobals": ["{workspaceRoot}/tsconfig.json"]
   },
   "workspaceLayout": {
     "appsDir": "apps",
     "libsDir": "libs"
   },
   "useInferencePlugins": false,
-  "defaultProject": "chrome-extension"
+  "defaultProject": "chrome-extension",
+  "release": {
+    "version": {
+      "preVersionCommand": "pnpm install",
+      "generatorOptions": {
+        "currentVersionResolver": "git-tag",
+        "fallbackCurrentVersionResolver": "disk"
+      }
+    },
+    "changelog": {
+      "projectChangelogs": false,
+      "workspaceChangelog": {
+        "createRelease": false,
+        "file": "CHANGELOG.md",
+        "renderOptions": {
+          "authors": false,
+          "commitReferences": true,
+          "versionTitleDate": true
+        }
+      }
+    }
+  }
 }

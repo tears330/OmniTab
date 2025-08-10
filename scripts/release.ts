@@ -2,13 +2,10 @@
 import { execSync } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import { releaseVersion } from 'nx/release'
 import * as semver from 'semver'
-
-interface ReleaseOptions {
-  type: 'patch' | 'minor' | 'major' | 'prerelease'
-  preid?: string
-  dryRun?: boolean
-}
+import yargs from 'yargs'
+import { hideBin } from 'yargs/helpers'
 
 interface ChangelogEntry {
   version: string
@@ -18,13 +15,11 @@ interface ChangelogEntry {
 
 class ReleaseManager {
   private rootDir: string
-  private packageJsonPath: string
   private changelogPath: string
   private websiteChangelogPath: string
 
   constructor() {
     this.rootDir = process.cwd()
-    this.packageJsonPath = path.join(this.rootDir, 'package.json')
     this.changelogPath = path.join(this.rootDir, 'CHANGELOG.md')
     this.websiteChangelogPath = path.join(
       this.rootDir,
@@ -43,50 +38,32 @@ class ReleaseManager {
     catch (error: any) {
       console.error(`❌ Command failed: ${command}`)
       console.error(error.message)
-      process.exit(1)
+      throw error
     }
   }
 
   private getCurrentVersion(): string {
     const packageJson = JSON.parse(
-      fs.readFileSync(this.packageJsonPath, 'utf8'),
+      fs.readFileSync(path.join(this.rootDir, 'package.json'), 'utf8'),
     )
     return packageJson.version
   }
 
-  private updatePackageVersion(newVersion: string, dryRun = false): void {
-    if (dryRun) {
-      console.log(
-        `📦 [DRY RUN] Would update package.json version to ${newVersion}`,
-      )
-      return
+  private calculateNewVersion(type: string): string {
+    const currentVersion = this.getCurrentVersion()
+
+    // If it's a specific version, return it
+    if (semver.valid(type)) {
+      return type
     }
 
-    const packageJson = JSON.parse(
-      fs.readFileSync(this.packageJsonPath, 'utf8'),
-    )
-    packageJson.version = newVersion
+    // Otherwise calculate based on type
+    const newVersion = semver.inc(currentVersion, type as any)
+    if (!newVersion) {
+      throw new Error(`Invalid version type: ${type}`)
+    }
 
-    // Update chrome extension manifest
-    const extensionPackagePath = path.join(
-      this.rootDir,
-      'apps/chrome-extension/package.json',
-    )
-    const extensionPackage = JSON.parse(
-      fs.readFileSync(extensionPackagePath, 'utf8'),
-    )
-    extensionPackage.version = newVersion
-
-    fs.writeFileSync(
-      this.packageJsonPath,
-      `${JSON.stringify(packageJson, null, 2)}\n`,
-    )
-    fs.writeFileSync(
-      extensionPackagePath,
-      `${JSON.stringify(extensionPackage, null, 2)}\n`,
-    )
-
-    console.log(`✅ Updated package versions to ${newVersion}`)
+    return newVersion
   }
 
   private generateChangelog(
@@ -156,7 +133,7 @@ class ReleaseManager {
       sections.push('### ⚠️ Breaking Changes\n')
       changes.breaking.forEach((change) => {
         sections.push(
-          `- ${change.subject} ([${change.hash}](https://github.com/zhangzhongyuan/OmniTab/commit/${change.hash}))`,
+          `- ${change.subject} ([${change.hash}](https://github.com/tears330/OmniTab/commit/${change.hash}))`,
         )
       })
       sections.push('')
@@ -280,137 +257,235 @@ class ReleaseManager {
     console.log('✅ Updated website changelog')
   }
 
+  private updateManifestVersion(version: string, dryRun = false): void {
+    const manifestPath = path.join(
+      this.rootDir,
+      'apps/chrome-extension/public/manifest.json',
+    )
+
+    if (!fs.existsSync(manifestPath)) {
+      console.log('⚠️ manifest.json not found, skipping...')
+      return
+    }
+
+    if (dryRun) {
+      console.log(`[DRY RUN] Would update manifest.json to version ${version}`)
+      return
+    }
+
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+    manifest.version = version
+    fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+    console.log(`✅ Updated manifest.json version to ${version}`)
+  }
+
   private commitChanges(version: string, dryRun = false): void {
     const files = [
       'package.json',
       'apps/chrome-extension/package.json',
+      'apps/chrome-extension/public/manifest.json',
+      'apps/website/package.json',
+      'libs/extensions/package.json',
       'CHANGELOG.md',
       'apps/website/public/changelog.json',
     ]
 
-    this.exec(`git add ${files.join(' ')}`, dryRun)
-    this.exec(`git commit -m "chore(release): v${version}"`, dryRun)
-    console.log(`✅ Created release commit for v${version}`)
+    // Filter out files that don't exist
+    const existingFiles = files.filter(file =>
+      fs.existsSync(path.join(this.rootDir, file)),
+    )
+
+    if (existingFiles.length === 0) {
+      console.log('⚠️ No files to commit')
+      return
+    }
+
+    try {
+      this.exec(`git add ${existingFiles.join(' ')}`, dryRun)
+      this.exec(`git commit -m "chore(release): v${version}"`, dryRun)
+      console.log(`✅ Created release commit for v${version}`)
+    }
+    catch (_error) {
+      console.log('⚠️ No changes to commit or already committed')
+    }
   }
 
   private createGitTag(version: string, dryRun = false): void {
-    this.exec(`git tag -a v${version} -m "Release v${version}"`, dryRun)
-    console.log(`✅ Created git tag v${version}`)
+    try {
+      this.exec(`git tag -a v${version} -m "Release v${version}"`, dryRun)
+      console.log(`✅ Created git tag v${version}`)
+    }
+    catch (_error) {
+      console.log(`⚠️ Tag v${version} might already exist`)
+    }
   }
 
-  private pushToRemote(dryRun = false): void {
-    this.exec('git push origin main', dryRun)
-    this.exec('git push origin --tags', dryRun)
-    console.log('✅ Pushed to remote repository')
+  private async pushToRemote(version: string, dryRun = false): Promise<void> {
+    if (dryRun) {
+      console.log('[DRY RUN] Would push to remote repository')
+      return
+    }
+
+    console.log('\n📤 Ready to push to remote and trigger release workflow.')
+    console.log('This will:')
+    console.log('  1. Push the release commit to main branch')
+    console.log('  2. Push the version tag')
+    console.log('  3. Trigger GitHub Actions to create a release\n')
+
+    const { createInterface } = await import('node:readline')
+    const readline = createInterface({
+      input: process.stdin,
+      output: process.stdout,
+    })
+
+    return new Promise((resolve) => {
+      readline.question('Continue? (y/N): ', (answer: string) => {
+        if (answer.toLowerCase() === 'y') {
+          try {
+            this.exec('git push origin HEAD:main', false)
+            this.exec('git push origin --tags', false)
+            console.log('✅ Pushed to remote repository')
+            console.log(`\n🎉 Release v${version} completed successfully!`)
+            console.log(
+              'GitHub Actions will now build and publish the release.',
+            )
+          }
+          catch (error) {
+            console.error('❌ Failed to push to remote:', error)
+          }
+        }
+        else {
+          console.log('\n⚠️ Release prepared but not pushed.')
+          console.log('You can manually push with:')
+          console.log('  git push origin HEAD:main')
+          console.log('  git push origin --tags')
+        }
+        readline.close()
+        resolve()
+      })
+    })
   }
 
-  public async release(options: ReleaseOptions): Promise<void> {
+  public async release(options: {
+    version: string
+    dryRun: boolean
+    verbose: boolean
+  }): Promise<void> {
     console.log('🚀 Starting release process...\n')
 
     // Check for uncommitted changes
-    const gitStatus = this.exec('git status --porcelain', false)
-    if (gitStatus && !options.dryRun) {
-      console.error(
-        '❌ You have uncommitted changes. Please commit or stash them first.',
-      )
-      process.exit(1)
-    }
-
-    // Get current and new version
-    const currentVersion = this.getCurrentVersion()
-    const newVersion = semver.inc(
-      currentVersion,
-      options.type,
-      options.preid,
-    ) as string
-
-    console.log(`📦 Current version: ${currentVersion}`)
-    console.log(`📦 New version: ${newVersion}\n`)
-
-    // Get the previous release tag
-    let previousTag = `v${currentVersion}`
-    try {
-      const tags = this.exec('git tag -l "v*" --sort=-version:refname', false)
-      const tagList = tags.split('\n').filter(Boolean)
-      if (tagList.length > 0) {
-        previousTag = tagList[0]
+    if (!options.dryRun) {
+      const gitStatus = this.exec('git status --porcelain', false)
+      if (gitStatus) {
+        console.error(
+          '❌ You have uncommitted changes. Please commit or stash them first.',
+        )
+        process.exit(1)
       }
     }
-    catch {
-      console.log('⚠️ No previous tags found, using current version')
-    }
 
-    // Update package versions
-    this.updatePackageVersion(newVersion, options.dryRun)
+    try {
+      // Calculate the new version
+      const newVersion = this.calculateNewVersion(options.version)
+      const currentVersion = this.getCurrentVersion()
 
-    // Generate changelog
-    const changelogEntry = this.generateChangelog(
-      newVersion,
-      previousTag.replace('v', ''),
-      options.dryRun,
-    )
+      console.log(`📦 Current version: ${currentVersion}`)
+      console.log(`📦 New version: ${newVersion}\n`)
 
-    // Update changelog files
-    this.updateChangelogFile(changelogEntry, options.dryRun)
-    this.updateWebsiteChangelog(newVersion, changelogEntry, options.dryRun)
+      // Get the previous release tag
+      let previousTag = `v${currentVersion}`
+      try {
+        const tags = this.exec(
+          'git tag -l "v*" --sort=-version:refname',
+          false,
+        )
+        const tagList = tags.split('\n').filter(Boolean)
+        if (tagList.length > 0) {
+          previousTag = tagList[0]
+        }
+      }
+      catch {
+        console.log('⚠️ No previous tags found, using current version')
+      }
 
-    // Commit changes
-    this.commitChanges(newVersion, options.dryRun)
-
-    // Create git tag
-    this.createGitTag(newVersion, options.dryRun)
-
-    // Push to remote (will trigger GitHub Actions)
-    if (!options.dryRun) {
-      console.log('\n📤 Ready to push to remote and trigger release workflow.')
-      console.log('This will:')
-      console.log('  1. Push the release commit to main branch')
-      console.log('  2. Push the version tag')
-      console.log('  3. Trigger GitHub Actions to create a release\n')
-
-      const { createInterface } = await import('node:readline')
-      const readline = createInterface({
-        input: process.stdin,
-        output: process.stdout,
+      // Step 1: Update versions using Nx releaseVersion only
+      console.log('📦 Updating versions with Nx...')
+      const { workspaceVersion } = await releaseVersion({
+        specifier: newVersion,
+        dryRun: options.dryRun,
+        verbose: options.verbose,
+        gitCommit: false,
+        gitTag: false,
+        stageChanges: false,
       })
 
-      readline.question('Continue? (y/N): ', (answer: string) => {
-        if (answer.toLowerCase() === 'y') {
-          this.pushToRemote(options.dryRun)
-          console.log(`\n🎉 Release v${newVersion} completed successfully!`)
-          console.log('GitHub Actions will now build and publish the release.')
-        }
-        else {
-          console.log(
-            '\n⚠️ Release prepared but not pushed. You can manually push with:',
-          )
-          console.log('  git push origin main')
-          console.log(`  git push origin v${newVersion}`)
-        }
-        readline.close()
-      })
+      // Ensure we have a valid version
+      const finalVersion = workspaceVersion || newVersion
+      console.log(`✅ Versions updated to: ${finalVersion}\n`)
+
+      // Step 2: Update manifest.json manually
+      this.updateManifestVersion(finalVersion, options.dryRun)
+
+      // Step 3: Generate our custom changelog
+      const changelogEntry = this.generateChangelog(
+        finalVersion,
+        previousTag.replace('v', ''),
+        options.dryRun,
+      )
+
+      // Step 4: Update changelog files
+      this.updateChangelogFile(changelogEntry, options.dryRun)
+      this.updateWebsiteChangelog(finalVersion, changelogEntry, options.dryRun)
+
+      // Step 5: Commit all changes
+      this.commitChanges(finalVersion, options.dryRun)
+
+      // Step 6: Create git tag
+      this.createGitTag(finalVersion, options.dryRun)
+
+      // Step 7: Push to remote
+      await this.pushToRemote(finalVersion, options.dryRun)
+
+      if (options.dryRun) {
+        console.log('\n✅ [DRY RUN] Release process completed')
+        console.log(`Would have released version ${finalVersion}`)
+      }
     }
-    else {
-      console.log('\n✅ [DRY RUN] Release process completed')
-      console.log(`Would have released version ${newVersion}`)
+    catch (error) {
+      console.error('❌ Release failed:', error)
+      process.exit(1)
     }
   }
 }
 
 // CLI
-const args = process.argv.slice(2)
-const releaseType = (args[0] as ReleaseOptions['type']) || 'patch'
-const dryRun = args.includes('--dry-run')
+(async () => {
+  const options = await yargs(hideBin(process.argv))
+    .option('version', {
+      description: 'Version type (patch, minor, major) or specific version',
+      type: 'string',
+      alias: 'v',
+      default: 'patch',
+    })
+    .option('dry-run', {
+      alias: 'd',
+      description: 'Perform a dry-run of the release process',
+      type: 'boolean',
+      default: false,
+    })
+    .option('verbose', {
+      description: 'Enable verbose logging',
+      type: 'boolean',
+      default: false,
+    })
+    .help()
+    .alias('help', 'h')
+    .parseAsync()
 
-if (!['patch', 'minor', 'major', 'prerelease'].includes(releaseType)) {
-  console.error(
-    '❌ Invalid release type. Use: patch, minor, major, or prerelease',
-  )
-  process.exit(1)
-}
-
-const manager = new ReleaseManager()
-manager.release({ type: releaseType, dryRun }).catch((error) => {
-  console.error('❌ Release failed:', error)
-  process.exit(1)
-})
+  const manager = new ReleaseManager()
+  await manager.release({
+    version: options.version,
+    dryRun: options['dry-run'],
+    verbose: options.verbose,
+  })
+})()
