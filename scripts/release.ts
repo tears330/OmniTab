@@ -70,6 +70,7 @@ class ReleaseManager {
     version: string,
     previousVersion: string,
     _dryRun = false,
+    includeHeader = true,
   ): string {
     console.log('📝 Generating changelog...')
 
@@ -91,12 +92,18 @@ class ReleaseManager {
       }
       catch {
         console.log('⚠️ No previous commits found, generating empty changelog')
-        return `## v${version}\n*${new Date().toISOString().split('T')[0]}*\n\nInitial release\n`
+        if (includeHeader) {
+          return `## v${version}\n*${new Date().toISOString().split('T')[0]}*\n\nInitial release\n`
+        }
+        return 'Initial release\n'
       }
     }
 
     if (!gitLog) {
-      return `## v${version}\n*${new Date().toISOString().split('T')[0]}*\n\nNo changes in this release\n`
+      if (includeHeader) {
+        return `## v${version}\n*${new Date().toISOString().split('T')[0]}*\n\nNo changes in this release\n`
+      }
+      return 'No changes in this release\n'
     }
 
     const commits = gitLog
@@ -130,7 +137,10 @@ class ReleaseManager {
 
     // If no valid commits, return a basic changelog
     if (commits.length === 0) {
-      return `## v${version}\n*${new Date().toISOString().split('T')[0]}*\n\nMinor updates and improvements\n`
+      if (includeHeader) {
+        return `## v${version}\n*${new Date().toISOString().split('T')[0]}*\n\nMinor updates and improvements\n`
+      }
+      return 'Minor updates and improvements\n'
     }
 
     commits.forEach((commit) => {
@@ -159,8 +169,10 @@ class ReleaseManager {
     const sections: string[] = []
     const date = new Date().toISOString().split('T')[0]
 
-    sections.push(`## v${version}`)
-    sections.push(`*${date}*\n`)
+    if (includeHeader) {
+      sections.push(`## v${version}`)
+      sections.push(`*${date}*\n`)
+    }
 
     if (changes.breaking.length > 0) {
       sections.push('### ⚠️ Breaking Changes\n')
@@ -438,11 +450,20 @@ class ReleaseManager {
         finalVersion,
         previousTag.replace('v', ''),
         options.dryRun,
+        true, // Include header for CHANGELOG.md
+      )
+
+      // Generate content without header for website JSON
+      const changelogContent = this.generateChangelog(
+        finalVersion,
+        previousTag.replace('v', ''),
+        options.dryRun,
+        false, // No header for JSON content
       )
 
       // Step 3: Update changelog files
       this.updateChangelogFile(changelogEntry, options.dryRun)
-      this.updateWebsiteChangelog(finalVersion, changelogEntry, options.dryRun)
+      this.updateWebsiteChangelog(finalVersion, changelogContent, options.dryRun)
 
       // Step 4: Commit all changes
       this.commitChanges(finalVersion, options.dryRun)
