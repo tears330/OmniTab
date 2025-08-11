@@ -359,7 +359,11 @@ When making commits, YOU MUST follow the conventional commit format:
 
 ### Common Commit Types for Your Work
 
+Refer to 'commitlint.config.js' to generate the appropriate commit messages.
+
 **Feature Implementation:**
+
+Only new feature implementations should use `feat`.
 
 ```bash
 feat(extension): implement dark mode toggle
@@ -375,7 +379,7 @@ fix(settings): correct theme persistence issue
 fix(search): handle special characters in search query
 ```
 
-**Performance/Improvements:**
+**Improvements & Optimizations:**
 
 ```bash
 perf(search): optimize search index building
