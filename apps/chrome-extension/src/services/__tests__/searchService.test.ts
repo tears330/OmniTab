@@ -303,6 +303,96 @@ describe('searchService', () => {
       expect(result.activeExtension).toBeUndefined()
       expect(result.activeCommand).toBeUndefined()
       expect(mockBroker.sendSearchRequest).toHaveBeenCalledTimes(3) // Searches all extensions
+      // Should search for the full query, not just "test"
+      expect(mockBroker.sendSearchRequest).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.any(String),
+        'xyz test',
+        undefined,
+      )
+    })
+
+    it('should use full query when parsed alias is not a valid command', async () => {
+      const mockResults: SearchResult[] = [
+        {
+          id: 'search-1',
+          title: 'React Documentation',
+          description: 'Search for React Documentation',
+          type: 'command',
+          actions: [],
+        },
+      ];
+
+      (mockBroker.sendSearchRequest as jest.Mock).mockResolvedValue({
+        success: true,
+        data: mockResults,
+      })
+
+      // "react doc" should not be split into "react" (alias) and "doc" (search term)
+      // since "react" is not a valid alias in mockCommands
+      const result = await performSearch({
+        query: 'react doc',
+        availableCommands: mockCommands,
+        broker: mockBroker,
+      })
+
+      expect(result.activeExtension).toBeUndefined()
+      expect(result.activeCommand).toBeUndefined()
+      expect(mockBroker.sendSearchRequest).toHaveBeenCalledTimes(3) // Searches all extensions
+      // Should search for "react doc", not just "doc"
+      expect(mockBroker.sendSearchRequest).toHaveBeenCalledWith(
+        'tab',
+        'search',
+        'react doc',
+        undefined,
+      )
+      expect(mockBroker.sendSearchRequest).toHaveBeenCalledWith(
+        'history',
+        'search',
+        'react doc',
+        undefined,
+      )
+      expect(mockBroker.sendSearchRequest).toHaveBeenCalledWith(
+        'bookmark',
+        'search',
+        'react doc',
+        undefined,
+      )
+    })
+
+    it('should use parsed search term when valid alias is provided', async () => {
+      const mockResults: SearchResult[] = [
+        {
+          id: 'tab-1',
+          title: 'React Documentation',
+          description: 'react.dev',
+          type: 'tab',
+          actions: [],
+        },
+      ];
+
+      (mockBroker.sendSearchRequest as jest.Mock).mockResolvedValue({
+        success: true,
+        data: mockResults,
+      })
+
+      // "t react doc" should be parsed as "t" (alias) and "react doc" (search term)
+      const result = await performSearch({
+        query: 't react doc',
+        availableCommands: mockCommands,
+        broker: mockBroker,
+      })
+
+      expect(result.activeExtension).toBe('tab')
+      expect(result.activeCommand).toBe('search')
+      expect(mockBroker.sendSearchRequest).toHaveBeenCalledTimes(1)
+      // Should search for "react doc", not the full query "t react doc"
+      expect(mockBroker.sendSearchRequest).toHaveBeenCalledWith(
+        'tab',
+        'search',
+        'react doc',
+        true,
+      )
     })
 
     it('should handle search errors', async () => {
