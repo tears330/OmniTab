@@ -215,8 +215,15 @@ export async function performSearch(
     }
 
     // No specific command found, search all extensions
+    // If an alias was parsed but not found in commands, use the original query
+    const searchQuery = alias && !availableCommands.find(cmd =>
+      cmd.alias?.includes(alias.toLowerCase()),
+    )
+      ? query
+      : (searchTerm || query)
+
     const results = await searchAllExtensions(
-      searchTerm || query,
+      searchQuery,
       availableCommands,
       broker,
     )
