@@ -150,17 +150,31 @@ export function isUrlLike(str: string): boolean {
   if (!str || !str.trim())
     return false
 
+  const trimmed = str.trim()
+
+  // Check for Chrome internal URLs and about: URLs
+  if (/^(chrome|chrome-extension|chrome-devtools|chrome-search|file|edge|brave|opera|vivaldi):\/\//i.test(trimmed)) {
+    return true
+  }
+
+  // Check for about: URLs (different format than protocol://)
+  if (/^about:[\w-]+$/i.test(trimmed)) {
+    return true
+  }
+
   // Check for common URL patterns
   const urlPatterns = [
     /^https?:\/\//i, // Starts with http:// or https://
+    /^ftp:\/\//i, // FTP protocol
+    /^wss?:\/\//i, // WebSocket protocols
     /^www\./i, // Starts with www.
-    /^[a-z0-9-]+\.(com|org|net|io|dev|app|co|edu|gov|mil|info|biz|me|tv|cc|ws|mobi|tech|ai|cloud|shop|store|blog|news|online|site|website|page|xyz|top|vip|pro|club|space|live|life|world|today|city|work|fun|best|one|ltd|group|team|center|services|solutions|global|international)(\.[a-z]{2,3})?$/i, // Domain with common TLDs
-    /^[a-z0-9-]+\.[a-z]{2,}$/i, // Any domain-like pattern
-    /^localhost(:\d+)?$/i, // Localhost
-    /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?$/, // IP address
+    /^([a-z0-9-]+\.)*[a-z0-9-]+\.(com|org|net|io|dev|app|co|edu|gov|mil|info|biz|me|tv|cc|ws|mobi|tech|ai|cloud|shop|store|blog|news|online|site|website|page|xyz|top|vip|pro|club|space|live|life|world|today|city|work|fun|best|one|ltd|group|team|center|services|solutions|global|international)(\.[a-z]{2,3})?([/?#].*)?$/i, // Domain with common TLDs and optional path/query/hash
+    /^([a-z0-9-]+\.)+[a-z]{2,}([/?#].*)?$/i, // Domain with at least 2-letter TLD and optional path/query/hash
+    /^localhost(:\d+)?([/?#].*)?$/i, // Localhost with optional port and path
+    /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?([/?#].*)?$/, // IP address with optional port and path
   ]
 
-  return urlPatterns.some(pattern => pattern.test(str.trim()))
+  return urlPatterns.some(pattern => pattern.test(trimmed))
 }
 
 /**

@@ -2,6 +2,8 @@ import {
   getDomain,
   getExtensionIconUrl,
   getFaviconUrl,
+  isUrlLike,
+  normalizeUrl,
   truncateUrl,
 } from '../urlUtils'
 
@@ -357,6 +359,191 @@ describe('urlUtils', () => {
       expect(truncateUrl('chrome-extension://abc123/page.html', 50)).toBe(
         'chrome-extension://abc123/page.html',
       )
+    })
+  })
+
+  describe('isUrlLike', () => {
+    it('should detect Chrome internal URLs', () => {
+      expect(isUrlLike('chrome://settings')).toBe(true)
+      expect(isUrlLike('chrome://extensions')).toBe(true)
+      expect(isUrlLike('chrome-extension://abcdefg/page.html')).toBe(true)
+      expect(isUrlLike('chrome-devtools://devtools/inspector.html')).toBe(true)
+      expect(isUrlLike('chrome-search://local-ntp/local-ntp.html')).toBe(true)
+      expect(isUrlLike('about:blank')).toBe(true)
+      expect(isUrlLike('about:config')).toBe(true)
+      expect(isUrlLike('file:///Users/test/file.html')).toBe(true)
+    })
+
+    it('should detect other browser internal URLs', () => {
+      expect(isUrlLike('edge://settings')).toBe(true)
+      expect(isUrlLike('brave://rewards')).toBe(true)
+      expect(isUrlLike('opera://settings')).toBe(true)
+      expect(isUrlLike('vivaldi://settings')).toBe(true)
+    })
+
+    it('should detect URLs with standard protocols', () => {
+      expect(isUrlLike('http://example.com')).toBe(true)
+      expect(isUrlLike('https://example.com')).toBe(true)
+      expect(isUrlLike('ftp://ftp.example.com')).toBe(true)
+      expect(isUrlLike('ws://websocket.example.com')).toBe(true)
+      expect(isUrlLike('wss://secure.websocket.example.com')).toBe(true)
+    })
+
+    it('should detect URLs starting with www', () => {
+      expect(isUrlLike('www.example.com')).toBe(true)
+      expect(isUrlLike('www.google.com/search')).toBe(true)
+      expect(isUrlLike('www.github.com/user/repo')).toBe(true)
+    })
+
+    it('should detect domains with common TLDs', () => {
+      expect(isUrlLike('example.com')).toBe(true)
+      expect(isUrlLike('github.io')).toBe(true)
+      expect(isUrlLike('university.edu')).toBe(true)
+      expect(isUrlLike('government.gov')).toBe(true)
+      expect(isUrlLike('nonprofit.org')).toBe(true)
+      expect(isUrlLike('startup.tech')).toBe(true)
+      expect(isUrlLike('company.co.uk')).toBe(true)
+    })
+
+    it('should detect URLs with paths but no protocol', () => {
+      expect(isUrlLike('example.com/path')).toBe(true)
+      expect(isUrlLike('github.com/user/repo')).toBe(true)
+      expect(isUrlLike('docs.google.com/document/d/123')).toBe(true)
+      expect(isUrlLike('stackoverflow.com/questions/123')).toBe(true)
+    })
+
+    it('should detect URLs with query parameters but no protocol', () => {
+      expect(isUrlLike('example.com?query=value')).toBe(true)
+      expect(isUrlLike('google.com?q=search+term')).toBe(true)
+      expect(isUrlLike('youtube.com?v=videoId')).toBe(true)
+      expect(isUrlLike('amazon.com?s=books&ref=nav')).toBe(true)
+    })
+
+    it('should detect URLs with hash fragments but no protocol', () => {
+      expect(isUrlLike('example.com#section')).toBe(true)
+      expect(isUrlLike('docs.com#introduction')).toBe(true)
+      expect(isUrlLike('github.com#readme')).toBe(true)
+    })
+
+    it('should detect URLs with complex paths, queries, and hashes', () => {
+      expect(isUrlLike('example.com/path/to/page?query=value#section')).toBe(true)
+      expect(isUrlLike('api.service.com/v1/users?limit=10&offset=0')).toBe(true)
+      expect(isUrlLike('docs.site.com/guide/intro.html#getting-started')).toBe(true)
+    })
+
+    it('should detect localhost URLs', () => {
+      expect(isUrlLike('localhost')).toBe(true)
+      expect(isUrlLike('localhost:3000')).toBe(true)
+      expect(isUrlLike('localhost:8080/api')).toBe(true)
+      expect(isUrlLike('localhost:5000?debug=true')).toBe(true)
+      expect(isUrlLike('localhost:3000#/dashboard')).toBe(true)
+    })
+
+    it('should detect IP addresses', () => {
+      expect(isUrlLike('192.168.1.1')).toBe(true)
+      expect(isUrlLike('10.0.0.1')).toBe(true)
+      expect(isUrlLike('127.0.0.1:8080')).toBe(true)
+      expect(isUrlLike('192.168.1.1/admin')).toBe(true)
+      expect(isUrlLike('10.0.0.1:3000/api')).toBe(true)
+      expect(isUrlLike('127.0.0.1?debug=true')).toBe(true)
+    })
+
+    it('should detect subdomains', () => {
+      expect(isUrlLike('api.example.com')).toBe(true)
+      expect(isUrlLike('blog.site.org')).toBe(true)
+      expect(isUrlLike('mail.google.com')).toBe(true)
+      expect(isUrlLike('subdomain.example.co.uk')).toBe(true)
+      expect(isUrlLike('api.v2.service.com/endpoint')).toBe(true)
+    })
+
+    it('should not detect non-URLs', () => {
+      expect(isUrlLike('hello world')).toBe(false)
+      expect(isUrlLike('not a url')).toBe(false)
+      expect(isUrlLike('example')).toBe(false)
+      expect(isUrlLike('test')).toBe(false)
+      expect(isUrlLike('123')).toBe(false)
+      expect(isUrlLike('hello.world')).toBe(true) // 'world' is a valid TLD in our list
+      expect(isUrlLike('test.123')).toBe(false) // Not a valid TLD (all numeric)
+    })
+
+    it('should handle empty and invalid inputs', () => {
+      expect(isUrlLike('')).toBe(false)
+      expect(isUrlLike('   ')).toBe(false)
+      expect(isUrlLike(null as any)).toBe(false)
+      expect(isUrlLike(undefined as any)).toBe(false)
+    })
+
+    it('should handle edge cases', () => {
+      expect(isUrlLike('http://')).toBe(true) // Protocol only
+      expect(isUrlLike('https://')).toBe(true) // Protocol only
+      expect(isUrlLike('example.com.')).toBe(false) // Trailing dot
+      expect(isUrlLike('.com')).toBe(false) // Just TLD
+      expect(isUrlLike('com')).toBe(false) // Just TLD
+      expect(isUrlLike('example.c')).toBe(false) // Invalid TLD (single letter)
+    })
+
+    it('should trim input before checking', () => {
+      expect(isUrlLike('  https://example.com  ')).toBe(true)
+      expect(isUrlLike('  www.example.com  ')).toBe(true)
+      expect(isUrlLike('  example.com  ')).toBe(true)
+      expect(isUrlLike('  chrome://settings  ')).toBe(true)
+    })
+
+    it('should be case-insensitive', () => {
+      expect(isUrlLike('HTTPS://EXAMPLE.COM')).toBe(true)
+      expect(isUrlLike('WWW.EXAMPLE.COM')).toBe(true)
+      expect(isUrlLike('EXAMPLE.COM')).toBe(true)
+      expect(isUrlLike('CHROME://SETTINGS')).toBe(true)
+      expect(isUrlLike('Example.Com/Path')).toBe(true)
+    })
+  })
+
+  describe('normalizeUrl', () => {
+    it('should add https:// to URLs without protocol', () => {
+      expect(normalizeUrl('example.com')).toBe('https://example.com')
+      expect(normalizeUrl('www.example.com')).toBe('https://www.example.com')
+      expect(normalizeUrl('subdomain.example.com')).toBe('https://subdomain.example.com')
+    })
+
+    it('should preserve existing http:// protocol', () => {
+      expect(normalizeUrl('http://example.com')).toBe('http://example.com')
+      expect(normalizeUrl('http://www.example.com')).toBe('http://www.example.com')
+    })
+
+    it('should preserve existing https:// protocol', () => {
+      expect(normalizeUrl('https://example.com')).toBe('https://example.com')
+      expect(normalizeUrl('https://www.example.com')).toBe('https://www.example.com')
+    })
+
+    it('should trim whitespace', () => {
+      expect(normalizeUrl('  example.com  ')).toBe('https://example.com')
+      expect(normalizeUrl('  https://example.com  ')).toBe('https://example.com')
+      expect(normalizeUrl('\texample.com\n')).toBe('https://example.com')
+    })
+
+    it('should handle URLs with paths and queries', () => {
+      expect(normalizeUrl('example.com/path')).toBe('https://example.com/path')
+      expect(normalizeUrl('example.com?query=value')).toBe('https://example.com?query=value')
+      expect(normalizeUrl('example.com#section')).toBe('https://example.com#section')
+      expect(normalizeUrl('example.com/path?query=value#section')).toBe('https://example.com/path?query=value#section')
+    })
+
+    it('should be case-insensitive for protocol detection', () => {
+      expect(normalizeUrl('HTTP://example.com')).toBe('HTTP://example.com')
+      expect(normalizeUrl('HTTPS://example.com')).toBe('HTTPS://example.com')
+      expect(normalizeUrl('HtTpS://example.com')).toBe('HtTpS://example.com')
+    })
+
+    it('should handle localhost URLs', () => {
+      expect(normalizeUrl('localhost')).toBe('https://localhost')
+      expect(normalizeUrl('localhost:3000')).toBe('https://localhost:3000')
+      expect(normalizeUrl('localhost:3000/api')).toBe('https://localhost:3000/api')
+    })
+
+    it('should handle IP addresses', () => {
+      expect(normalizeUrl('192.168.1.1')).toBe('https://192.168.1.1')
+      expect(normalizeUrl('127.0.0.1:8080')).toBe('https://127.0.0.1:8080')
+      expect(normalizeUrl('10.0.0.1/admin')).toBe('https://10.0.0.1/admin')
     })
   })
 })
