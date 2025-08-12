@@ -438,3 +438,5 @@ Fixes #89
 ```
 
 **IMPORTANT**: These commit messages directly generate the user-facing changelog. Write them as if explaining to end users what changed and why it matters to them.
+
+- We don't need to mention too many implementation details; let's focus on the key changes in the pull request.
