@@ -1,0 +1,77 @@
+/* Promo page specific styles for high-quality screenshots */
+
+.promo-content {
+  /* Ensure exact dimensions */
+  box-sizing: border-box;
+  
+  /* Optimize for screenshots */
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
+  
+  /* Smooth gradients and text */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Screenshot dimensions - exact pixels */
+.screenshot-1280x800 {
+  width: 1280px !important;
+  height: 800px !important;
+  min-width: 1280px !important;
+  min-height: 800px !important;
+  max-width: 1280px !important;
+  max-height: 800px !important;
+}
+
+.promo-small-440x280 {
+  width: 440px !important;
+  height: 280px !important;
+  min-width: 440px !important;
+  min-height: 280px !important;
+  max-width: 440px !important;
+  max-height: 280px !important;
+}
+
+.promo-marquee-1400x560 {
+  width: 1400px !important;
+  height: 560px !important;
+  min-width: 1400px !important;
+  min-height: 560px !important;
+  max-width: 1400px !important;
+  max-height: 560px !important;
+}
+
+/* Print styles for high-quality output */
+@media print {
+  .promo-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  
+  .promo-content {
+    box-shadow: none !important;
+  }
+}
+
+/* High DPI displays */
+@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+  .promo-content {
+    /* Sharper rendering on retina displays */
+    transform: translateZ(0);
+    backface-visibility: hidden;
+  }
+}
+
+/* Animation performance */
+.animate-blob,
+.animate-pulse,
+.animate-fadeInUp,
+.animate-scaleIn {
+  will-change: transform, opacity;
+  transform: translateZ(0);
+}
+
+/* Force exact positioning */
+.promo-content * {
+  box-sizing: border-box;
+}

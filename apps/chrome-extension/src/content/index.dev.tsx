@@ -1,40 +1,15 @@
 /**
- * Initializes the application with Hot Module Replacement (HMR) support for CSS changes.
- * This module addresses issues with HMR when using inline CSS stylesheets during development.
- * When changes are made to Tailwind CSS or other CSS classes, the dev server typically needs
- * to be stopped and restarted to apply the new styles. This module intercepts CSS changes and
- * applies them dynamically without requiring a full dev server restart, thereby improving
- * development efficiency by providing smoother HMR for CSS changes.
+ * Development version that uses inline styles to avoid style pollution.
+ * This prevents the extension from interfering with the host page's styles.
  *
  * @module index.dev
  */
 
-import { createRoot } from 'react-dom/client'
-
-import { settingsService } from '../services/settingsService'
+import styles from '../assets/styles/index.css?inline'
+import createShadowRoot from '../utils/createShadowRoot'
 
 import ContentV2 from './Content'
 
-import '../assets/styles/index.css'
+const root = createShadowRoot(styles)
 
-// Initialize settings service
-settingsService.initialize()
-
-const container = document.createElement('div')
-
-// Get the style element corresponding to the CSS file
-const styleElement = document.querySelector('style[data-vite-dev-id]')
-
-if (!styleElement) {
-  throw new Error('Style element with attribute data-vite-dev-id not found.')
-}
-
-// Attach the style element to the shadow root
-const shadowRoot = container.attachShadow({ mode: 'open' })
-shadowRoot.appendChild(styleElement)
-
-document.body.appendChild(container)
-
-// Render the application inside the shadow root
-const root = createRoot(shadowRoot)
 root.render(<ContentV2 />)
