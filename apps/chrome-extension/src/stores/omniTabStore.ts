@@ -6,12 +6,12 @@ import type {
   SearchResult,
 } from '../types/extension'
 import type { Theme } from '../types/settings'
-import { CORE_EXTENSION_ID, CoreCommandId } from '@omnitab/extensions'
 import { clamp, debounce } from 'es-toolkit'
 import { create } from 'zustand'
 
+import { CORE_EXTENSION_ID, CoreCommandId } from '../../../../libs/extensions/src/core/constants'
+
 import { getContentBroker, getPopupBroker } from '../services/messageBroker'
-import { performSearch as performSearchService } from '../services/searchService'
 import { settingsBroker } from '../services/settingsBroker'
 import copyToClipboard from '../utils/clipboardUtils'
 import createStoreLogger from '../utils/storeLogger'
@@ -45,7 +45,6 @@ interface OmniTabStore extends OmniTabState {
   setIsFirstRun: (isFirstRun: boolean) => void
   setActiveExtension: ((extensionId?: string, commandId?: string) => void)
     & ((payload?: { extensionId: string, commandId: string }) => void)
-  setAvailableCommands: (commands: Command[]) => void
   setActionsMenuOpen: (isOpen: boolean) => void
   setActionsMenuSelectedIndex: (index: number) => void
 
@@ -59,7 +58,6 @@ interface OmniTabStore extends OmniTabState {
   // Async Actions (Side Effects)
   performSearch: DebouncedFunction<(query: string) => Promise<void>>
   executeAction: (resultId: string, actionId: string) => Promise<void>
-  loadCommands: () => Promise<void>
   completeFirstRun: () => Promise<void>
   handleFrontendAction: (response: {
     success: boolean
@@ -77,7 +75,6 @@ const initialState: OmniTabState = {
   error: undefined,
   activeExtension: undefined,
   activeCommand: undefined,
-  availableCommands: [],
 }
 
 // Configure devtools for Chrome extension environment
@@ -158,9 +155,6 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
       )
     }
   },
-
-  setAvailableCommands: (commands: Command[]) =>
-    set({ availableCommands: commands }, false),
 
   setActionsMenuOpen: (isOpen: boolean) =>
     set({ isActionsMenuOpen: isOpen }, false),
@@ -250,61 +244,45 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
   },
 
   // Async Actions (Side Effects)
-  loadCommands: async () => {
-    try {
-      const state = get()
-      const broker
-        = state.viewMode === 'popup' ? getPopupBroker() : getContentBroker()
-      const response = await broker.sendActionRequest(
-        CORE_EXTENSION_ID,
-        CoreCommandId.GET_COMMANDS,
-        'list',
-      )
-
-      if (response.success && response.data) {
-        const { commands } = response.data as { commands: Command[] }
-
-        get().setAvailableCommands(commands)
-      }
-    }
-    catch (_error) {
-      // Failed to load commands - could set error state here
-    }
-  },
 
   performSearch: debounce(async (query: string) => {
-    const { availableCommands, viewMode } = get()
+    const { viewMode } = get()
 
     try {
       get().setLoading(true)
 
       const broker
         = viewMode === 'popup' ? getPopupBroker() : getContentBroker()
-      const searchResult = await performSearchService({
-        query,
-        availableCommands,
-        broker,
-      })
 
-      get().setResults(searchResult.results)
-      get().setLoading(false)
-      get().setError(searchResult.error)
+      // Use the new PERFORM_SEARCH command via MessageBroker
+      const response = await broker.sendActionRequest(
+        CORE_EXTENSION_ID,
+        CoreCommandId.PERFORM_SEARCH,
+        'execute',
+        undefined,
+        { query: query.trim() },
+      )
 
-      if (searchResult.activeExtension && searchResult.activeCommand) {
-        get().setActiveExtension(
-          searchResult.activeExtension,
-          searchResult.activeCommand,
-        )
+      if (response.success && response.data) {
+        const results = response.data as SearchResult[]
+        get().setResults(results)
+        get().setError(undefined)
       }
       else {
-        get().setActiveExtension(undefined, undefined)
+        get().setError(response.error || 'Search failed')
+        get().setResults([])
       }
+
+      get().setLoading(false)
+      // Reset active extension since we're doing global search
+      get().setActiveExtension(undefined, undefined)
     }
     catch (_error) {
       get().setError(
         _error instanceof Error ? _error.message : 'Search failed',
       )
       get().setLoading(false)
+      get().setResults([])
     }
   }, 300),
 
@@ -512,7 +490,6 @@ useOmniTabStore.subscribe((state, prev) => {
 })
 
 // Initialize store
-useOmniTabStore.getState().loadCommands()
 
 // Preload initial results in background
 setTimeout(() => {

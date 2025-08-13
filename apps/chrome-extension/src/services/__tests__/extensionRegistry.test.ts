@@ -10,6 +10,26 @@ import { BaseExtension, ExtensionRegistry } from '../extensionRegistry'
 import { getBackgroundBroker } from '../messageBroker'
 import { settingsService } from '../settingsService'
 
+// Mock the extensions to avoid circular dependency
+jest.mock('@omnitab/extensions', () => ({
+  BookmarkResultType: {
+    BOOKMARK: 'bookmark',
+  },
+  commandToSearchResult: jest.fn(),
+  HistoryResultType: {
+    HISTORY: 'history',
+  },
+  SearchResultType: {
+    SEARCH: 'search',
+  },
+  TabResultType: {
+    TAB: 'tab',
+  },
+  TopSitesResultType: {
+    TOP_SITES: 'topSites',
+  },
+}))
+
 // Mock the message broker
 jest.mock('../messageBroker', () => ({
   getBackgroundBroker: jest.fn(() => ({
@@ -346,6 +366,82 @@ describe('extensionRegistry', () => {
     it('should return undefined when no extensions registered', () => {
       const result = registry.findCommandByAlias('t')
       expect(result).toBeUndefined()
+    })
+  })
+
+  describe('performDirectSearch', () => {
+    it('should perform search with loaded commands', async () => {
+      const extension = new TestExtension()
+      const mockSearchResults = [
+        { id: 'result-1', title: 'Test Result', description: 'A test result', type: 'test', actions: [] },
+      ]
+
+      // Mock handleSearch to return specific results
+      extension.handleSearch.mockResolvedValue({
+        success: true,
+        data: mockSearchResults,
+      })
+
+      await registry.registerExtension(extension);
+
+      // Mock all commands as enabled
+      (settingsService.isCommandEnabled as jest.Mock).mockResolvedValue(true)
+
+      const results = await registry.performDirectSearch('test query')
+
+      expect(results).toEqual(mockSearchResults)
+    })
+
+    it('should handle empty query', async () => {
+      const extension = new TestExtension()
+      const mockSearchResults = [
+        { id: 'result-1', title: 'Default Result', description: 'A default result', type: 'test', actions: [] },
+      ]
+
+      extension.handleSearch.mockResolvedValue({
+        success: true,
+        data: mockSearchResults,
+      })
+
+      await registry.registerExtension(extension);
+
+      // Mock all commands as enabled
+      (settingsService.isCommandEnabled as jest.Mock).mockResolvedValue(true)
+
+      const results = await registry.performDirectSearch('')
+
+      expect(results).toEqual(mockSearchResults)
+    })
+
+    it('should handle search errors gracefully', async () => {
+      const extension = new TestExtension()
+
+      // Mock handleSearch to throw an error
+      extension.handleSearch.mockImplementation(() => {
+        throw new Error('Search failed')
+      })
+
+      await registry.registerExtension(extension);
+
+      // Mock all commands as enabled
+      (settingsService.isCommandEnabled as jest.Mock).mockResolvedValue(true)
+
+      // Should throw error when search fails
+      await expect(registry.performDirectSearch('test query')).rejects.toThrow('Search failed')
+    })
+
+    it('should return empty results when no commands are enabled', async () => {
+      const extension = new TestExtension()
+
+      await registry.registerExtension(extension);
+
+      // Mock all commands as disabled
+      (settingsService.isCommandEnabled as jest.Mock).mockResolvedValue(false)
+
+      const results = await registry.performDirectSearch('test query')
+
+      expect(results).toEqual([])
+      expect(extension.handleSearch).not.toHaveBeenCalled()
     })
   })
 

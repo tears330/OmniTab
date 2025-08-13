@@ -14,6 +14,23 @@ import {
   searchExtension,
 } from '../searchService'
 
+// Mock ky HTTP client to avoid ES module issues
+jest.mock('ky', () => ({
+  __esModule: true,
+  default: {
+    get: jest.fn(),
+    post: jest.fn(),
+    put: jest.fn(),
+    delete: jest.fn(),
+    create: jest.fn(() => ({
+      get: jest.fn(),
+      post: jest.fn(),
+      put: jest.fn(),
+      delete: jest.fn(),
+    })),
+  },
+}))
+
 describe('searchService', () => {
   const mockCommands: Command[] = [
     {

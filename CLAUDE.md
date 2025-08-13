@@ -64,6 +64,83 @@ omnitab/
 └── nx.json                # Nx configuration
 ```
 
+## Architecture Overview
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                              FRONTEND (Content Script / Popup)              │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  ┌─────────────────┐    ┌─────────────────────────────────────────────────┐ │
+│  │   omniTabStore  │    │              React Components                   │ │
+│  │                 │    │  ┌─────────────┐  ┌─────────────┐               │ │
+│  │ • performSearch │◄───┤  │ SearchInput │  │ ResultsList │               │ │
+│  │ • results[]     │    │  └─────────────┘  └─────────────┘               │ │
+│  │ • loading       │    └─────────────────────────────────────────────────┘ │
+│  │ • No commands!  │                                                        │
+│  └─────────────────┘                                                        │
+│           │                                                                  │
+│           ▼ contentMessageBroker / popupMessageBroker                       │
+└───────────┼──────────────────────────────────────────────────────────────────┘
+            │
+            │ { query: "search term" }
+            │
+┌───────────▼──────────────────────────────────────────────────────────────────┐
+│                           BACKEND (Service Worker)                          │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                              │ backgroundMessageBroker                       │
+│                              ▼                                               │
+│  ┌─────────────────────────────────────────────────────────────────────────┐ │
+│  │                         CoreExtension                                   │ │
+│  │  ┌─────────────────────┐                                               │ │
+│  │  │  PERFORM_SEARCH     │──┐                                            │ │
+│  │  │  (entry point)      │  │                                            │ │
+│  │  └─────────────────────┘  │                                            │ │
+│  │           │               │                                             │ │
+│  │           ▼               │                                             │ │
+│  │  ┌─────────────────────┐  │  ┌─────────────────────────────────────────┐ │
+│  │  │ core/actions.ts     │  │  │            Other Commands               │ │
+│  │  │ performSearch()     │  │  │ • HELP, RELOAD, GET_COMMANDS           │ │
+│  │  └─────────────────────┘  │  └─────────────────────────────────────────┘ │
+│  └───────────────────────────┼─────────────────────────────────────────────┘ │
+│                              │                                               │
+│                              ▼                                               │
+│  ┌─────────────────────────────────────────────────────────────────────────┐ │
+│  │                      ExtensionRegistry                                  │ │
+│  │  ┌─────────────────────────────────────────────────────────────────┐   │ │
+│  │  │  performDirectSearch(query)                                     │   │ │
+│  │  │  ┌─────────────────────────────────────────────────────────────┐│   │ │
+│  │  │  │ 1. await getEnabledCommands()                              ││   │ │
+│  │  │  │ 2. searchAllExtensions(query, commands)                    ││   │ │
+│  │  │  │ 3. Return unified SearchResult[]                           ││   │ │
+│  │  │  └─────────────────────────────────────────────────────────────┘│   │ │
+│  │  └─────────────────────────────────────────────────────────────────┘   │ │
+│  └─────────────────────────────────────────────────────────────────────────┘ │
+│                              │                                               │
+│                              ▼                                               │
+│  ┌─────────────────────────────────────────────────────────────────────────┐ │
+│  │                        Extension Ecosystem                              │ │
+│  │  ┌─────────────┐ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐       │ │
+│  │  │TabExtension │ │HistoryExt   │ │ BookmarkExt │ │ TopSitesExt │  ...  │ │
+│  │  │             │ │             │ │             │ │             │       │ │
+│  │  │handleSearch │ │handleSearch │ │handleSearch │ │handleSearch │       │ │
+│  │  └─────────────┘ └─────────────┘ └─────────────┘ └─────────────┘       │ │
+│  └─────────────────────────────────────────────────────────────────────────┘ │
+│                              │                                               │
+│                              ▼                                               │
+│  ┌─────────────────────────────────────────────────────────────────────────┐ │
+│  │                         Chrome APIs                                     │ │
+│  │         chrome.tabs • chrome.history • chrome.bookmarks                │ │
+│  └─────────────────────────────────────────────────────────────────────────┘ │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+Key Benefits:
+• Single source of truth for commands (backend only)
+• Reduced MessageBroker payload (query only, no command passing)  
+• Better caching and performance (commands loaded once in backend)
+• Simplified frontend state (no availableCommands management)
+• Centralized search coordination through ExtensionRegistry
+```
+
 ## Core Architecture Principles
 
 ### 1. Service Worker Handles Business Logic
@@ -74,9 +151,10 @@ All business logic, data processing, and Chrome API interactions happen in the s
 
 Frontend and backend communicate through a message broker system:
 
-- Frontend sends requests via `MessageBroker`
-- Backend processes and returns responses
-- Settings use `settingsBroker` for frontend, `settingsService` for backend
+- **Frontend**: Uses `contentMessageBroker` (content script) or `popupMessageBroker` (popup)
+- **Backend**: Uses `backgroundMessageBroker` in service worker
+- **Search Flow**: `getContentBroker()`/`getPopupBroker()` → `backgroundMessageBroker` → Extensions
+- **Settings**: Use `settingsBroker` for frontend, `settingsService` for backend
 
 ### 3. Extension-Based Architecture
 
@@ -84,7 +162,7 @@ Features are organized as pluggable extensions in the extensions library:
 
 ```
 libs/extensions/src/
-├── core/      # System commands (help, reload)
+├── core/      # System commands (help, reload, search coordination)
 ├── tab/       # Tab management
 ├── history/   # Browser history
 ├── bookmark/  # Bookmarks
@@ -97,10 +175,44 @@ Each extension follows this structure:
 
 - `extension.ts` - Main class extending BaseExtension
 - `constants.ts` - Enums and constants
-- `actions.ts` - Action functions
+- `actions.ts` - Action functions (following best practices)
 - `index.ts` - Module exports
 
-### 4. Frontend Action Pattern
+**Core Extension Special Role**: The core extension handles system-wide operations:
+- `PERFORM_SEARCH` - Coordinates search across all extensions via ExtensionRegistry
+- `HELP` - Opens help documentation
+- `RELOAD` - Reloads extension registry
+- `GET_COMMANDS` - Returns available commands for system introspection
+
+### 4. Backend-First Search Architecture
+
+Search operations are centralized in the service worker:
+
+```typescript
+// Frontend initiates search via specific broker
+const broker = viewMode === 'popup' ? getPopupBroker() : getContentBroker()
+const response = await broker.sendActionRequest(
+  CORE_EXTENSION_ID,
+  CoreCommandId.PERFORM_SEARCH,
+  'execute',
+  undefined,
+  { query: searchQuery },
+)
+
+// Backend processes search in ExtensionRegistry
+async performDirectSearch(query: string): Promise<SearchResult[]> {
+  const availableCommands = await this.getEnabledCommands()
+  // Search across all enabled extensions and return unified results
+}
+```
+
+**Benefits**:
+- Single source of truth for command loading
+- Reduced MessageBroker payload size
+- Better performance and caching opportunities
+- Simplified frontend state management
+
+### 5. Frontend Action Pattern
 
 Backend can instruct frontend to perform UI actions:
 
@@ -191,6 +303,14 @@ Using @antfu/eslint-config with flat config:
 
 ### Search System
 
+**Backend-First Architecture**: All search operations happen in the service worker for optimal performance.
+
+- **Search Flow**:
+  1. Frontend sends search query via `MessageBroker` to `CoreExtension.PERFORM_SEARCH`
+  2. Backend uses `ExtensionRegistry.performDirectSearch()` to execute search
+  3. Backend loads enabled commands and performs search across all extensions
+  4. Results are processed, deduplicated, and sorted before returning to frontend
+
 - **Command Parsing**: `parseCommand()` extracts command and search term
 - **Fuzzy Matching**: Fuse.js with intelligent scoring
   - Case-insensitive search (`isCaseSensitive: false`)
@@ -198,6 +318,7 @@ Using @antfu/eslint-config with flat config:
   - Minimum match character length: 1
 - **Category Filters**: Prefixes like "tab", "history", "bookmark"
 - **Priority**: Tabs > History > Bookmarks > Top Sites
+- **Empty Query Support**: Backend provides default results for preloading
 
 ### Settings Management
 
@@ -312,6 +433,24 @@ See `CONTRIBUTING.md` for detailed commit guidelines.
 - Dev mode shows "➡️ Dev" indicator
 - Run `pnpm lint` before committing
 
+### Search Architecture Details
+
+**Backend Components**:
+- `ExtensionRegistry.performDirectSearch()` - Central search coordinator
+- `CoreExtension.PERFORM_SEARCH` - Entry point from frontend
+- `core/actions.ts#performSearch` - Action implementation following best practices
+
+**Frontend Integration**:
+- `omniTabStore.performSearch()` - Debounced search function (300ms)
+- No more `availableCommands` state management in frontend
+- Direct MessageBroker communication with CoreExtension
+
+**Key Changes from Previous Architecture**:
+- Commands are loaded in backend only (single source of truth)
+- Frontend doesn't manage command state anymore
+- Search payload reduced (only query parameter needed)
+- Better performance through backend-side command caching
+
 ## Common Patterns
 
 ### Creating New Extensions
@@ -340,11 +479,13 @@ See `CONTRIBUTING.md` for detailed commit guidelines.
 
 **Remember**:
 
-- Business logic in service worker
-- Frontend is presentation only
+- Business logic in service worker (including all search operations)
+- Frontend is presentation only (no command state management)
 - Use message broker for communication
+- Search flows through CoreExtension.PERFORM_SEARCH → ExtensionRegistry.performDirectSearch()
 - Follow eslint rules (no semicolons!)
-- Test edge cases
+- Extract logic to actions.ts following best practices
+- Test edge cases and the new search architecture
 - The project uses `pnpm` as package manager
 
 ## Commit Rules for AI Assistants
