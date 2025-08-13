@@ -46,54 +46,10 @@ export const SEARCH_PLACEHOLDERS = {
   SEARCH: 'Search the web...',
 } as const
 
-// Popular search engines with their search URL patterns
-export const SEARCH_ENGINES = [
-  {
-    id: 'google',
-    name: 'Google',
-    url: 'https://www.google.com/search?q=',
-    icon: 'https://www.google.com/favicon.ico',
-  },
-  {
-    id: 'bing',
-    name: 'Bing',
-    url: 'https://www.bing.com/search?q=',
-    icon: 'https://www.bing.com/favicon.ico',
-  },
-  {
-    id: 'duckduckgo',
-    name: 'DuckDuckGo',
-    url: 'https://duckduckgo.com/?q=',
-    icon: 'https://duckduckgo.com/favicon.ico',
-  },
-  {
-    id: 'youtube',
-    name: 'YouTube',
-    url: 'https://www.youtube.com/results?search_query=',
-    icon: 'https://www.youtube.com/favicon.ico',
-  },
-  {
-    id: 'github',
-    name: 'GitHub',
-    url: 'https://github.com/search?q=',
-    icon: 'https://github.com/favicon.ico',
-  },
-  {
-    id: 'stackoverflow',
-    name: 'Stack Overflow',
-    url: 'https://stackoverflow.com/search?q=',
-    icon: 'https://stackoverflow.com/favicon.ico',
-  },
-  {
-    id: 'wikipedia',
-    name: 'Wikipedia',
-    url: 'https://en.wikipedia.org/w/index.php?search=',
-    icon: 'https://en.wikipedia.org/favicon.ico',
-  },
-  {
-    id: 'amazon',
-    name: 'Amazon',
-    url: 'https://www.amazon.com/s?k=',
-    icon: 'https://www.amazon.com/favicon.ico',
-  },
-] as const
+// Default search engine (Google) - others will be available via providers
+export const DEFAULT_SEARCH_ENGINE = {
+  id: 'google',
+  name: 'Google',
+  url: 'https://www.google.com/search?q=',
+  icon: 'https://www.google.com/favicon.ico',
+} as const

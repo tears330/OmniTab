@@ -54,7 +54,30 @@ class SearchExtension extends BaseExtension {
     }
 
     try {
-      const suggestions = generateSearchSuggestions(payload.query)
+      // Use default search preferences for now
+      // TODO: In a real implementation, this should come from the settings service
+      const searchPreferences = {
+        engines: {
+          google: {
+            enabled: true,
+            priority: 1,
+            maxSuggestions: 5,
+            safeSearch: false,
+            cacheConfig: {
+              enabled: true,
+              ttl: 86400000, // 24 hours
+              maxSize: 1000,
+            },
+          },
+        },
+        globalSettings: {
+          enableSuggestions: true,
+          totalMaxSuggestions: 8,
+          suggestionTimeout: 3000,
+        },
+      }
+
+      const suggestions = await generateSearchSuggestions(payload.query, searchPreferences)
 
       return {
         success: true,
