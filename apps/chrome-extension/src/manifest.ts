@@ -35,7 +35,9 @@ export default defineManifest({
     'storage',
     'tabGroups',
   ],
-  host_permissions: [],
+  host_permissions: [
+    'https://suggestqueries.google.com/*',
+  ],
   content_security_policy: {
     extension_pages: 'script-src \'self\'; object-src \'self\'',
   },
