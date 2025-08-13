@@ -4,7 +4,7 @@ import type {
   SearchPayload,
 } from '../../types/extension'
 
-import { BackgroundMessageBroker } from '../messageBroker'
+import { BackgroundMessageBroker } from '../messageBroker/BackgroundMessageBroker'
 
 // Mock chrome APIs
 const mockChrome = {

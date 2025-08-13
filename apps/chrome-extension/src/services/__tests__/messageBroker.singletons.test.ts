@@ -3,7 +3,7 @@ import {
   ContentMessageBroker,
   getBackgroundBroker,
   getContentBroker,
-} from '../messageBroker'
+} from '../messageBroker/'
 
 // Mock chrome APIs
 const mockChrome = {

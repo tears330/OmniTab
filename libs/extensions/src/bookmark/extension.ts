@@ -110,19 +110,19 @@ class BookmarkExtension extends BaseExtension {
           // Handle bookmark-specific actions (open, edit, remove)
           if (
             payload.actionId === BookmarkActionId.OPEN
-            && payload.metadata?.url
+            && payload.metadata?.['url']
           ) {
-            return openBookmark(payload.metadata.url as string)
+            return openBookmark(payload.metadata['url'] as string)
           }
           if (
             payload.actionId === BookmarkActionId.REMOVE
-            && payload.metadata?.id
+            && payload.metadata?.['id']
           ) {
-            return removeBookmark(payload.metadata.id as string)
+            return removeBookmark(payload.metadata['id'] as string)
           }
           if (
             payload.actionId === BookmarkActionId.EDIT
-            && payload.metadata?.id
+            && payload.metadata?.['id']
           ) {
             return editBookmark()
           }

@@ -15,6 +15,7 @@ export enum CoreCommandId {
   GET_COMMANDS = 'get-commands',
   SETTINGS = 'settings',
   OPEN_URL = 'open-url',
+  PERFORM_SEARCH = 'perform-search',
 }
 
 export enum CoreCommandType {

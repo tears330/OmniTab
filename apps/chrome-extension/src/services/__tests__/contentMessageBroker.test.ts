@@ -1,6 +1,6 @@
 import type { ExtensionResponse } from '../../types/extension'
 
-import { ContentMessageBroker } from '../messageBroker'
+import { ContentMessageBroker } from '../messageBroker/ContentMessageBroker'
 
 // Mock chrome APIs
 const mockChrome = {
@@ -33,7 +33,7 @@ describe('contentMessageBroker', () => {
       messageListener = listener
     })
 
-    broker = new ContentMessageBroker(1000) // 1 second timeout for tests
+    broker = new ContentMessageBroker({ timeout: 1000, source: 'content' }) // 1 second timeout for tests
   })
 
   afterEach(() => {

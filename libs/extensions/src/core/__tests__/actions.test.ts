@@ -4,6 +4,7 @@ import {
   handleSearchCommands,
   openSettings,
   openUrl,
+  performSearch,
   reloadExtensions,
   showHelp,
 } from '../actions'
@@ -220,6 +221,100 @@ describe('core Extension Actions', () => {
         expect(mockChrome.tabs.create).toHaveBeenCalledWith({ url })
         expect(result.success).toBe(true)
       }
+    })
+  })
+
+  describe('performSearch', () => {
+    it('should return search results for valid query', async () => {
+      const mockSearchResults = [
+        { id: 'tab-1', title: 'Test Tab', description: 'test.com', type: 'tab', actions: [] },
+        { id: 'history-1', title: 'Test History', description: 'test.com', type: 'history', actions: [] },
+      ]
+
+      const mockRegistry = {
+        performDirectSearch: jest.fn().mockResolvedValue(mockSearchResults),
+      };
+
+      (ExtensionRegistry.getInstance as jest.Mock).mockReturnValue(mockRegistry)
+
+      const result = await performSearch('test query')
+
+      expect(mockRegistry.performDirectSearch).toHaveBeenCalledWith('test query')
+      expect(result).toEqual({
+        success: true,
+        data: mockSearchResults,
+      })
+    })
+
+    it('should return search results for empty query', async () => {
+      const mockSearchResults = [
+        { id: 'tab-1', title: 'Tab 1', description: 'example.com', type: 'tab', actions: [] },
+      ]
+
+      const mockRegistry = {
+        performDirectSearch: jest.fn().mockResolvedValue(mockSearchResults),
+      };
+
+      (ExtensionRegistry.getInstance as jest.Mock).mockReturnValue(mockRegistry)
+
+      const result = await performSearch('')
+
+      expect(mockRegistry.performDirectSearch).toHaveBeenCalledWith('')
+      expect(result).toEqual({
+        success: true,
+        data: mockSearchResults,
+      })
+    })
+
+    it('should handle undefined query', async () => {
+      const mockSearchResults = []
+
+      const mockRegistry = {
+        performDirectSearch: jest.fn().mockResolvedValue(mockSearchResults),
+      };
+
+      (ExtensionRegistry.getInstance as jest.Mock).mockReturnValue(mockRegistry)
+
+      const result = await performSearch()
+
+      expect(mockRegistry.performDirectSearch).toHaveBeenCalledWith('')
+      expect(result).toEqual({
+        success: true,
+        data: mockSearchResults,
+      })
+    })
+
+    it('should handle registry search errors', async () => {
+      const error = new Error('Search failed')
+
+      const mockRegistry = {
+        performDirectSearch: jest.fn().mockRejectedValue(error),
+      };
+
+      (ExtensionRegistry.getInstance as jest.Mock).mockReturnValue(mockRegistry)
+
+      const result = await performSearch('test query')
+
+      expect(mockRegistry.performDirectSearch).toHaveBeenCalledWith('test query')
+      expect(result).toEqual({
+        success: false,
+        error: 'Search failed',
+      })
+    })
+
+    it('should handle non-Error rejection', async () => {
+      const mockRegistry = {
+        performDirectSearch: jest.fn().mockRejectedValue('Unknown search error'),
+      };
+
+      (ExtensionRegistry.getInstance as jest.Mock).mockReturnValue(mockRegistry)
+
+      const result = await performSearch('test query')
+
+      expect(result).toEqual({
+        success: false,
+        error: 'Search failed',
+      })
     })
   })
 })

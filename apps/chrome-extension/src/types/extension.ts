@@ -131,7 +131,6 @@ export interface OmniTabState {
   error?: string
   activeExtension?: string
   activeCommand?: string
-  availableCommands: Command[]
 }
 
 export type StateAction
@@ -147,5 +146,4 @@ export type StateAction
       type: 'SET_ACTIVE_EXTENSION'
       payload: { extensionId: string, commandId: string } | undefined
     }
-    | { type: 'SET_COMMANDS', payload: Command[] }
     | { type: 'RESET' }
