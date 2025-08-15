@@ -6,6 +6,7 @@ module.exports = {
   extensionsToTreatAsEsm: ['.ts', '.tsx'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
+    '^ky$': '<rootDir>/__mocks__/ky.js',
   },
   transform: {
     '^.+\\.(ts|tsx)$': [
@@ -32,5 +33,8 @@ module.exports = {
   coveragePathIgnorePatterns: [
     '/node_modules/',
     '/dist/',
+  ],
+  transformIgnorePatterns: [
+    '/node_modules/(?!(ky|@omnitab/extensions)/)',
   ],
 };

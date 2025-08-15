@@ -63,7 +63,7 @@ export interface Extension {
 export interface ExtensionMessage<T = unknown> {
   extensionId: string
   commandId: string
-  type: 'execute' | 'search'
+  type: 'execute' | 'search' | 'stream-start' | 'update-query' | 'stop-search'
   payload: T
 }
 
@@ -129,8 +129,7 @@ export interface OmniTabState {
   results: SearchResult[]
   loading: boolean
   error?: string
-  activeExtension?: string
-  activeCommand?: string
+  activeCommand?: Command
 }
 
 export type StateAction

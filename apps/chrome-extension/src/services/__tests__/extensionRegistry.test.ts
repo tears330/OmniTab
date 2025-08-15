@@ -42,6 +42,26 @@ jest.mock('../messageBroker', () => ({
 jest.mock('../settingsService', () => ({
   settingsService: {
     isCommandEnabled: jest.fn(() => Promise.resolve(true)),
+    refreshCache: jest.fn(() => Promise.resolve()),
+  },
+}))
+
+// Mock StreamingSearchService
+jest.mock('../search/StreamingSearchService', () => ({
+  StreamingSearchService: jest.fn().mockImplementation(() => ({
+    initializeExtensions: jest.fn(),
+    updateAvailableCommands: jest.fn(),
+    getSearchResults: jest.fn(() => ({ subscribe: jest.fn() })),
+    updateSearchQuery: jest.fn(),
+    stopSearch: jest.fn(),
+    destroy: jest.fn(),
+  })),
+}))
+
+// Mock SearchResultProcessor
+jest.mock('../search/SearchResultProcessor', () => ({
+  SearchResultProcessor: {
+    processAndSort: jest.fn(results => results),
   },
 }))
 
@@ -324,129 +344,81 @@ describe('extensionRegistry', () => {
     })
   })
 
-  describe('findCommandByAlias', () => {
-    it('should find command by alias', async () => {
+  describe('refreshEnabledCommands', () => {
+    it('should refresh settings cache and update streaming service', async () => {
       const extension = new TestExtension()
       await registry.registerExtension(extension)
 
-      const result = registry.findCommandByAlias('t')
-      expect(result).toBeDefined()
-      expect(result?.extension).toBe(extension)
-      expect(result?.command.id).toBe('search')
+      // Mock all commands as enabled
+      const mockSettingsService = settingsService as any
+      mockSettingsService.isCommandEnabled.mockResolvedValue(true)
+
+      await registry.refreshEnabledCommands()
+
+      expect(mockSettingsService.refreshCache).toHaveBeenCalled()
+      // StreamingService should have been updated with new commands
+      const streamingService = (registry as any).streamingService
+      expect(streamingService.updateAvailableCommands).toHaveBeenCalled()
     })
 
-    it('should find command by longer alias', async () => {
-      const extension = new TestExtension()
-      await registry.registerExtension(extension)
+    it('should handle refresh when no extensions are registered', async () => {
+      const mockSettingsService = settingsService as any
 
-      const result = registry.findCommandByAlias('test')
-      expect(result).toBeDefined()
-      expect(result?.extension).toBe(extension)
-      expect(result?.command.id).toBe('search')
-    })
+      await registry.refreshEnabledCommands()
 
-    it('should be case insensitive', async () => {
-      const extension = new TestExtension()
-      await registry.registerExtension(extension)
-
-      const result = registry.findCommandByAlias('T')
-      expect(result).toBeDefined()
-      expect(result?.extension).toBe(extension)
-      expect(result?.command.id).toBe('search')
-    })
-
-    it('should return undefined for non-existent alias', async () => {
-      const extension = new TestExtension()
-      await registry.registerExtension(extension)
-
-      const result = registry.findCommandByAlias('nonexistent')
-      expect(result).toBeUndefined()
-    })
-
-    it('should return undefined when no extensions registered', () => {
-      const result = registry.findCommandByAlias('t')
-      expect(result).toBeUndefined()
+      expect(mockSettingsService.refreshCache).toHaveBeenCalled()
+      const streamingService = (registry as any).streamingService
+      expect(streamingService.updateAvailableCommands).toHaveBeenCalledWith([])
     })
   })
 
-  describe('performDirectSearch', () => {
-    it('should perform search with loaded commands', async () => {
+  describe('streaming search', () => {
+    it('should initialize streaming search with extensions and commands', async () => {
       const extension = new TestExtension()
-      const mockSearchResults = [
-        { id: 'result-1', title: 'Test Result', description: 'A test result', type: 'test', actions: [] },
-      ]
-
-      // Mock handleSearch to return specific results
-      extension.handleSearch.mockResolvedValue({
-        success: true,
-        data: mockSearchResults,
-      })
-
-      await registry.registerExtension(extension);
+      await registry.registerExtension(extension)
 
       // Mock all commands as enabled
-      (settingsService.isCommandEnabled as jest.Mock).mockResolvedValue(true)
+      const mockSettingsService = settingsService as any
+      mockSettingsService.isCommandEnabled.mockResolvedValue(true)
 
-      const results = await registry.performDirectSearch('test query')
+      await registry.initializeStreamingSearch()
 
-      expect(results).toEqual(mockSearchResults)
+      const streamingService = (registry as any).streamingService
+      expect(streamingService.initializeExtensions).toHaveBeenCalledWith([
+        { extension, commandId: 'search' },
+      ])
+      expect(streamingService.updateAvailableCommands).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({ id: 'test.search' }),
+          expect.objectContaining({ id: 'test.action' }),
+        ]),
+      )
     })
 
-    it('should handle empty query', async () => {
-      const extension = new TestExtension()
-      const mockSearchResults = [
-        { id: 'result-1', title: 'Default Result', description: 'A default result', type: 'test', actions: [] },
-      ]
+    it('should provide search results observable', () => {
+      const observable = registry.getSearchResults()
 
-      extension.handleSearch.mockResolvedValue({
-        success: true,
-        data: mockSearchResults,
-      })
-
-      await registry.registerExtension(extension);
-
-      // Mock all commands as enabled
-      (settingsService.isCommandEnabled as jest.Mock).mockResolvedValue(true)
-
-      const results = await registry.performDirectSearch('')
-
-      expect(results).toEqual(mockSearchResults)
+      expect(observable).toBeDefined()
+      expect(typeof observable.subscribe).toBe('function')
     })
 
-    it('should handle search errors gracefully', async () => {
-      const extension = new TestExtension()
+    it('should update search query via streaming service', () => {
+      registry.updateSearchQuery('test query')
 
-      // Mock handleSearch to throw an error
-      extension.handleSearch.mockImplementation(() => {
-        throw new Error('Search failed')
-      })
-
-      await registry.registerExtension(extension);
-
-      // Mock all commands as enabled
-      (settingsService.isCommandEnabled as jest.Mock).mockResolvedValue(true)
-
-      // Should throw error when search fails
-      await expect(registry.performDirectSearch('test query')).rejects.toThrow('Search failed')
+      const streamingService = (registry as any).streamingService
+      expect(streamingService.updateSearchQuery).toHaveBeenCalledWith('test query')
     })
 
-    it('should return empty results when no commands are enabled', async () => {
-      const extension = new TestExtension()
+    it('should stop search via streaming service', () => {
+      registry.stopSearch()
 
-      await registry.registerExtension(extension);
-
-      // Mock all commands as disabled
-      (settingsService.isCommandEnabled as jest.Mock).mockResolvedValue(false)
-
-      const results = await registry.performDirectSearch('test query')
-
-      expect(results).toEqual([])
-      expect(extension.handleSearch).not.toHaveBeenCalled()
+      const streamingService = (registry as any).streamingService
+      expect(streamingService.stopSearch).toHaveBeenCalled()
     })
   })
 
   describe('destroy', () => {
-    it('should unregister all extensions', async () => {
+    it('should clean up streaming service and unregister all extensions', async () => {
       const extension1 = new TestExtension()
       const extension2 = new TestExtension()
       extension2.id = 'test2'
@@ -456,6 +428,11 @@ describe('extensionRegistry', () => {
 
       await registry.destroy()
 
+      // Should clean up streaming service first
+      const streamingService = (registry as any).streamingService
+      expect(streamingService.destroy).toHaveBeenCalled()
+
+      // Then clean up extensions
       expect(extension1.destroy).toHaveBeenCalled()
       expect(extension2.destroy).toHaveBeenCalled()
       expect(mockBroker.unregisterExtension).toHaveBeenCalledWith('test')
@@ -465,6 +442,10 @@ describe('extensionRegistry', () => {
 
     it('should handle empty registry', async () => {
       await registry.destroy()
+
+      // Should still clean up streaming service
+      const streamingService = (registry as any).streamingService
+      expect(streamingService.destroy).toHaveBeenCalled()
 
       expect(mockBroker.unregisterExtension).not.toHaveBeenCalled()
     })

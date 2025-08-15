@@ -1,7 +1,9 @@
 import type {
   ActionPayload,
+  Command,
   ExtensionResponse,
   SearchPayload,
+  SearchResult,
 } from '../../types/extension'
 
 import type {
@@ -10,6 +12,9 @@ import type {
   ExtensionHandlers,
 } from './types'
 
+import { createLogger } from '../../utils/logger'
+import { ExtensionRegistry } from '../extensionRegistry'
+
 /**
  * Message broker for the background script (service worker)
  * Handles incoming messages from content scripts and popups
@@ -17,6 +22,9 @@ import type {
  */
 export class BackgroundMessageBroker {
   private readonly extensions = new Map<string, ExtensionHandlers>()
+  private activeFrontends = new Map<string, { source: 'content' | 'popup', tabId?: number }>()
+  private searchResultsSubscription?: any
+  private logger = createLogger('BackgroundMessageBroker')
 
   constructor() {
     // Listen for messages from content scripts and popups
@@ -33,6 +41,14 @@ export class BackgroundMessageBroker {
       // Return false to indicate we're not sending a response synchronously
       return false
     })
+
+    // Listen for tab removal to clean up disconnected frontends
+    chrome.tabs.onRemoved.addListener((tabId) => {
+      this.cleanupTabFrontends(tabId)
+    })
+
+    // Set up search results streaming from registry to all frontends
+    this.setupSearchResultsStreaming()
   }
 
   /**
@@ -61,6 +77,20 @@ export class BackgroundMessageBroker {
    */
   isExtensionRegistered(extensionId: string): boolean {
     return this.extensions.has(extensionId)
+  }
+
+  /**
+   * Get count of active frontends
+   */
+  getActiveFrontendsCount(): number {
+    return this.activeFrontends.size
+  }
+
+  /**
+   * Get active frontends info for debugging
+   */
+  getActiveFrontendsInfo(): Array<{ source: string, tabId?: number }> {
+    return Array.from(this.activeFrontends.values()).map(({ source, tabId }) => ({ source, tabId }))
   }
 
   /**
@@ -110,32 +140,49 @@ export class BackgroundMessageBroker {
     const { extensionId, commandId, type, payload } = message
 
     try {
-      const extension = this.extensions.get(extensionId)
-      if (!extension) {
-        throw new Error(`Extension ${extensionId} not found`)
-      }
-
       let response: ExtensionResponse
 
-      if (type === 'search') {
-        response = await extension.handleSearch(
-          commandId,
-          payload as SearchPayload,
-        )
+      // Handle streaming messages directly (not routed to extensions)
+      if (type === 'register-frontend') {
+        this.registerFrontend(source!, tabId)
+        response = { success: true }
       }
-      else if (type === 'execute') {
-        response = await extension.handleAction(
-          commandId,
-          payload as ActionPayload,
-        )
+      else if (type === 'update-query') {
+        this.handleUpdateQuery(payload as SearchPayload)
+        response = { success: true }
+      }
+      else if (type === 'stop-search') {
+        this.handleStopSearch()
+        response = { success: true }
       }
       else {
-        throw new Error(`Unknown message type: ${type}`)
+        // Route to specific extension
+        const extension = this.extensions.get(extensionId)
+        if (!extension) {
+          throw new Error(`Extension ${extensionId} not found`)
+        }
+
+        if (type === 'execute') {
+          response = await extension.handleAction(
+            commandId,
+            payload as ActionPayload,
+          )
+        }
+        else if (type === 'search') {
+          response = await extension.handleSearch(
+            commandId,
+            payload as SearchPayload,
+          )
+        }
+        else {
+          throw new Error(`Unknown message type: ${type}`)
+        }
       }
 
       await this.sendResponse(id, response, source, tabId)
     }
     catch (error) {
+      this.logger.error(`Message handling error for ${message.extensionId}:${message.commandId}:${message.type}:`, error)
       const errorResponse: ExtensionResponse = {
         success: false,
         error: error instanceof Error ? error.message : 'Unknown error occurred',
@@ -143,6 +190,108 @@ export class BackgroundMessageBroker {
 
       await this.sendResponse(id, errorResponse, source, tabId)
     }
+  }
+
+  /**
+   * Register active frontend
+   */
+  private registerFrontend(source: 'content' | 'popup', tabId?: number): void {
+    const frontendId = this.getFrontendId(source, tabId)
+    this.activeFrontends.set(frontendId, { source, tabId })
+    this.logger.info(`Frontend registered: ${source}${tabId ? ` (tab ${tabId})` : ''} [${this.activeFrontends.size} total frontends]`)
+  }
+
+  /**
+   * Generate unique frontend ID
+   */
+  private getFrontendId(source: 'content' | 'popup', tabId?: number): string {
+    return `${source}${tabId ? `-${tabId}` : ''}`
+  }
+
+  /**
+   * Clean up frontends for a specific tab
+   */
+  private cleanupTabFrontends(tabId: number): void {
+    const frontendId = this.getFrontendId('content', tabId)
+    if (this.activeFrontends.has(frontendId)) {
+      this.activeFrontends.delete(frontendId)
+      this.logger.info(`Frontend cleaned up for closed tab ${tabId} [${this.activeFrontends.size} remaining]`)
+    }
+  }
+
+  /**
+   * Setup streaming search results from registry to active frontend
+   */
+  private setupSearchResultsStreaming(): void {
+    // Clean up existing subscription
+    if (this.searchResultsSubscription) {
+      this.searchResultsSubscription.unsubscribe()
+    }
+
+    const registry = ExtensionRegistry.getInstance()
+
+    // Subscribe to registry search results and forward to active frontend
+    this.searchResultsSubscription = registry.getSearchResults().subscribe({
+      next: ({ query, results, activeCommand }) => {
+        this.sendSearchResults(query, results, activeCommand)
+      },
+      error: (error) => {
+        this.logger.error('Search results streaming error:', error)
+      },
+    })
+
+    this.logger.info('Search results streaming setup complete')
+  }
+
+  /**
+   * Send search results to all active frontends
+   */
+  private async sendSearchResults(query: string, results: SearchResult[], activeCommand?: Command): Promise<void> {
+    if (this.activeFrontends.size === 0) {
+      return // No active frontends to send to
+    }
+
+    const message = {
+      type: 'search-results',
+      query,
+      results,
+      activeCommand,
+    }
+
+    const sendPromises = Array.from(this.activeFrontends.values()).map(async (frontend) => {
+      try {
+        if (frontend.source === 'popup') {
+          await chrome.runtime.sendMessage(message)
+        }
+        else if (frontend.tabId !== undefined) {
+          await chrome.tabs.sendMessage(frontend.tabId, message)
+        }
+      }
+      catch (_error) {
+        // Frontend might be disconnected, remove it from active list
+        const frontendId = this.getFrontendId(frontend.source, frontend.tabId)
+        this.activeFrontends.delete(frontendId)
+        this.logger.info(`Frontend disconnected and removed: ${frontend.source}${frontend.tabId ? ` (tab ${frontend.tabId})` : ''} [${this.activeFrontends.size} remaining]`)
+      }
+    })
+
+    await Promise.allSettled(sendPromises)
+  }
+
+  /**
+   * Handle query update for debounced processing
+   */
+  private handleUpdateQuery(payload: SearchPayload): void {
+    const registry = ExtensionRegistry.getInstance()
+    registry.updateSearchQuery(payload.query)
+  }
+
+  /**
+   * Handle stop search request
+   */
+  private handleStopSearch(): void {
+    const registry = ExtensionRegistry.getInstance()
+    registry.stopSearch()
   }
 
   /**

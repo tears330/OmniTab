@@ -17,6 +17,9 @@ const mockChrome = {
   },
   tabs: {
     sendMessage: jest.fn(),
+    onRemoved: {
+      addListener: jest.fn(),
+    },
   },
 };
 
