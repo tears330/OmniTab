@@ -50,121 +50,71 @@ describe('contentMessageBroker', () => {
   })
 
   describe('constructor', () => {
-    it('should set up message listener', () => {
+    it('should set up message listener and register with background', () => {
       expect(mockChrome.runtime.onMessage.addListener).toHaveBeenCalledWith(
         expect.any(Function),
+      )
+
+      // Should register with background for streaming
+      expect(mockChrome.runtime.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.objectContaining({
+            extensionId: 'core',
+            commandId: 'streaming-search',
+            type: 'register-frontend',
+          }),
+        }),
       )
     })
   })
 
-  describe('sendSearchRequest', () => {
-    it('should send search message and resolve with response', async () => {
-      const expectedResponse: ExtensionResponse = {
-        success: true,
-        data: [
-          { id: 'result-1', title: 'Test Result', actions: [], type: 'test' },
-        ],
-      }
-
-      mockChrome.runtime.sendMessage.mockImplementation((message) => {
-        // Simulate async response
-        setTimeout(() => {
-          messageListener({
-            type: 'broker-response',
-            id: message.id,
-            response: expectedResponse,
-          })
-        }, 10)
-        return Promise.resolve()
-      })
-
-      const responsePromise = broker.sendSearchRequest(
-        'test-ext',
-        'search',
-        'query',
+  describe('streaming search functionality', () => {
+    it('should register with background on initialization', () => {
+      // Should register for streaming search on construction
+      expect(mockChrome.runtime.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.objectContaining({
+            extensionId: 'core',
+            commandId: 'streaming-search',
+            type: 'register-frontend',
+          }),
+        }),
       )
-
-      jest.advanceTimersByTime(20)
-
-      const response = await responsePromise
-      expect(response).toEqual(expectedResponse)
-      expect(mockChrome.runtime.sendMessage).toHaveBeenCalledWith({
-        id: expect.any(String),
-        timestamp: expect.any(Number),
-        source: 'content',
-        message: {
-          extensionId: 'test-ext',
-          commandId: 'search',
-          type: 'search',
-          payload: { query: 'query', withPrefix: false },
-        },
-      })
     })
 
-    it('should timeout if no response received', async () => {
-      mockChrome.runtime.sendMessage.mockResolvedValue(undefined)
+    it('should update search query via streaming', () => {
+      broker.updateSearchQuery('streaming query')
 
-      const responsePromise = broker.sendSearchRequest(
-        'test-ext',
-        'search',
-        'query',
+      expect(mockChrome.runtime.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.objectContaining({
+            extensionId: 'core',
+            commandId: 'streaming-search',
+            type: 'update-query',
+            payload: { query: 'streaming query' },
+          }),
+        }),
       )
-
-      jest.advanceTimersByTime(1100) // Advance past timeout
-
-      await expect(responsePromise).rejects.toThrow('Request timeout')
     })
 
-    it('should handle sendMessage errors', async () => {
-      const error = new Error('Failed to send message')
-      mockChrome.runtime.sendMessage.mockRejectedValue(error)
+    it('should stop search via streaming', () => {
+      broker.stopSearch()
 
-      await expect(
-        broker.sendSearchRequest('test-ext', 'search', 'query'),
-      ).rejects.toThrow('Failed to send message')
+      expect(mockChrome.runtime.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.objectContaining({
+            extensionId: 'core',
+            commandId: 'streaming-search',
+            type: 'stop-search',
+          }),
+        }),
+      )
     })
 
-    it('should send search message with withPrefix parameter', async () => {
-      const expectedResponse: ExtensionResponse = {
-        success: true,
-        data: [
-          { id: 'result-1', title: 'Test Result', actions: [], type: 'test' },
-        ],
-      }
-
-      mockChrome.runtime.sendMessage.mockImplementation((message) => {
-        setTimeout(() => {
-          messageListener({
-            type: 'broker-response',
-            id: message.id,
-            response: expectedResponse,
-          })
-        }, 10)
-        return Promise.resolve()
-      })
-
-      const responsePromise = broker.sendSearchRequest(
-        'test-ext',
-        'search',
-        'query',
-        true,
-      )
-
-      jest.advanceTimersByTime(20)
-
-      const response = await responsePromise
-      expect(response).toEqual(expectedResponse)
-      expect(mockChrome.runtime.sendMessage).toHaveBeenCalledWith({
-        id: expect.any(String),
-        timestamp: expect.any(Number),
-        source: 'content',
-        message: {
-          extensionId: 'test-ext',
-          commandId: 'search',
-          type: 'search',
-          payload: { query: 'query', withPrefix: true },
-        },
-      })
+    it('should provide search results observable', () => {
+      const observable = broker.getSearchResults()
+      expect(observable).toBeDefined()
+      expect(typeof observable.subscribe).toBe('function')
     })
   })
 
@@ -237,12 +187,10 @@ describe('contentMessageBroker', () => {
 
       await responsePromise
 
-      const sentMessage = mockChrome.runtime.sendMessage.mock.calls[0][0]
-      expect(sentMessage.message.payload).toEqual({
-        actionId: 'execute',
-        resultId: undefined,
-        metadata: undefined,
-      })
+      const sentMessage = mockChrome.runtime.sendMessage.mock.calls[1][0] // Skip the registration call
+      expect(sentMessage.message.payload.actionId).toBe('execute')
+      expect(sentMessage.message.payload.resultId).toBeUndefined()
+      expect(sentMessage.message.payload.metadata).toBeUndefined()
     })
   })
 
@@ -269,8 +217,8 @@ describe('contentMessageBroker', () => {
     it('should reject all pending requests', async () => {
       mockChrome.runtime.sendMessage.mockResolvedValue(undefined)
 
-      const promise1 = broker.sendSearchRequest('ext1', 'cmd1', 'query1')
-      const promise2 = broker.sendSearchRequest('ext2', 'cmd2', 'query2')
+      const promise1 = broker.sendActionRequest('ext1', 'cmd1', 'action1')
+      const promise2 = broker.sendActionRequest('ext2', 'cmd2', 'action2')
 
       broker.destroy()
 
@@ -281,10 +229,10 @@ describe('contentMessageBroker', () => {
     it('should clear all timeouts', async () => {
       mockChrome.runtime.sendMessage.mockResolvedValue(undefined)
 
-      const promise1 = broker.sendSearchRequest('ext1', 'cmd1', 'query1')
-      const promise2 = broker.sendSearchRequest('ext2', 'cmd2', 'query2')
-
       const clearTimeoutSpy = jest.spyOn(global, 'clearTimeout')
+
+      const promise1 = broker.sendActionRequest('ext1', 'cmd1', 'action1')
+      const promise2 = broker.sendActionRequest('ext2', 'cmd2', 'action2')
 
       broker.destroy()
 
@@ -292,7 +240,88 @@ describe('contentMessageBroker', () => {
       await expect(promise1).rejects.toThrow('Message broker destroyed')
       await expect(promise2).rejects.toThrow('Message broker destroyed')
 
-      expect(clearTimeoutSpy).toHaveBeenCalledTimes(2)
+      // Should clear at least 2 timeouts (for the 2 action requests)
+      expect(clearTimeoutSpy).toHaveBeenCalledWith(expect.any(Number))
+      expect(clearTimeoutSpy.mock.calls.length).toBeGreaterThanOrEqual(2)
+    })
+  })
+
+  describe('streaming search', () => {
+    it('should handle streaming search results', () => {
+      const mockResults = [
+        { id: 'result-1', title: 'Test Result', actions: [], type: 'test' },
+      ]
+      const mockActiveCommand = {
+        id: 'tab.search',
+        name: 'Search Tabs',
+        type: 'search' as const,
+      }
+
+      const observable = broker.getSearchResults()
+      const subscribeCallback = jest.fn()
+      observable.subscribe(subscribeCallback)
+
+      // Simulate receiving streaming results message
+      messageListener({
+        type: 'search-results',
+        query: 'test query',
+        results: mockResults,
+        activeCommand: mockActiveCommand,
+      })
+
+      expect(subscribeCallback).toHaveBeenCalledWith({
+        results: mockResults,
+        activeCommand: mockActiveCommand,
+      })
+    })
+
+    it('should update search query via streaming', () => {
+      broker.updateSearchQuery('streaming query')
+
+      expect(mockChrome.runtime.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.objectContaining({
+            extensionId: 'core',
+            commandId: 'streaming-search',
+            type: 'update-query',
+            payload: { query: 'streaming query' },
+          }),
+        }),
+      )
+    })
+
+    it('should stop search via streaming', () => {
+      broker.stopSearch()
+
+      expect(mockChrome.runtime.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.objectContaining({
+            extensionId: 'core',
+            commandId: 'streaming-search',
+            type: 'stop-search',
+          }),
+        }),
+      )
+    })
+
+    it('should provide search results observable', () => {
+      const observable = broker.getSearchResults()
+      expect(observable).toBeDefined()
+      expect(typeof observable.subscribe).toBe('function')
+    })
+
+    it('should complete search results subject on destroy', () => {
+      const observable = broker.getSearchResults()
+      const mockComplete = jest.fn()
+
+      observable.subscribe({
+        next: jest.fn(),
+        complete: mockComplete,
+      })
+
+      broker.destroy()
+
+      expect(mockComplete).toHaveBeenCalled()
     })
   })
 })

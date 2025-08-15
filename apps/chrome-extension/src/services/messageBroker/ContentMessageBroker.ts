@@ -1,9 +1,11 @@
+import type { Observable } from 'rxjs'
+
 import type {
   ActionPayload,
+  Command,
   ExtensionMessage,
   ExtensionResponse,
-  SearchPayload,
-  SearchResponse,
+  SearchResult,
 } from '../../types/extension'
 
 import type {
@@ -13,6 +15,8 @@ import type {
   BrokerSource,
   PendingRequest,
 } from './types'
+import { Subject } from 'rxjs'
+import { createLogger } from '../../utils/logger'
 
 /**
  * Message broker for content scripts and popup contexts
@@ -22,37 +26,28 @@ export class ContentMessageBroker {
   private readonly pendingRequests = new Map<string, PendingRequest>()
   private readonly timeout: number
   private readonly source: BrokerSource
+  private readonly searchResultsSubject = new Subject<{ results: SearchResult[], activeCommand?: Command }>()
+  private logger: ReturnType<typeof createLogger>
 
   constructor(config: BrokerConfig = {}) {
     this.timeout = config.timeout ?? 5000
     this.source = config.source ?? 'content'
+    this.logger = createLogger(`ContentMessageBroker-${this.source}`)
 
-    // Listen for responses from background
+    // Register this frontend with background
+    this.registerWithBackground()
+
+    // Listen for responses and search results from background
     chrome.runtime.onMessage.addListener((message, _sender, _sendResponse) => {
       if (message.type === 'broker-response') {
         this.handleResponse(message as BrokerResponse)
       }
+      else if (message.type === 'search-results') {
+        this.handleSearchResults(message)
+      }
       // Return false to indicate we're not sending a response
       return false
     })
-  }
-
-  /**
-   * Send a search request to an extension
-   */
-  async sendSearchRequest(
-    extensionId: string,
-    commandId: string,
-    query: string,
-    withPrefix = false,
-  ): Promise<SearchResponse> {
-    const payload: SearchPayload = { query, withPrefix }
-    return this.sendMessage({
-      extensionId,
-      commandId,
-      type: 'search',
-      payload,
-    }) as Promise<SearchResponse>
   }
 
   /**
@@ -75,6 +70,63 @@ export class ContentMessageBroker {
   }
 
   /**
+   * Register this frontend with the background script
+   */
+  private registerWithBackground(): void {
+    this.sendMessage({
+      extensionId: 'core',
+      commandId: 'streaming-search',
+      type: 'register-frontend',
+      payload: {},
+    }).catch(() => {
+      // Ignore registration errors - not critical
+    })
+  }
+
+  /**
+   * Handle search results from background
+   */
+  private handleSearchResults(message: { query: string, results: SearchResult[], activeCommand?: Command }): void {
+    this.logger.info(`Received ${message.results.length} search results for query: "${message.query}"${message.activeCommand ? ` with active command: ${message.activeCommand.name}` : ''}`)
+    this.searchResultsSubject.next({ results: message.results, activeCommand: message.activeCommand })
+  }
+
+  /**
+   * Get search results stream
+   */
+  getSearchResults(): Observable<{ results: SearchResult[], activeCommand?: Command }> {
+    return this.searchResultsSubject.asObservable()
+  }
+
+  /**
+   * Update search query for debounced processing
+   */
+  updateSearchQuery(query: string): void {
+    this.sendMessage({
+      extensionId: 'core',
+      commandId: 'streaming-search',
+      type: 'update-query',
+      payload: { query },
+    }).catch(() => {
+      // Ignore errors for query updates
+    })
+  }
+
+  /**
+   * Stop current streaming search
+   */
+  stopSearch(): void {
+    this.sendMessage({
+      extensionId: 'core',
+      commandId: 'streaming-search',
+      type: 'stop-search',
+      payload: {},
+    }).catch(() => {
+      // Ignore errors for stop search
+    })
+  }
+
+  /**
    * Clean up and destroy the broker
    */
   destroy(): void {
@@ -84,6 +136,9 @@ export class ContentMessageBroker {
       reject(new Error('Message broker destroyed'))
     })
     this.pendingRequests.clear()
+
+    // Complete search results subject
+    this.searchResultsSubject.complete()
   }
 
   /**

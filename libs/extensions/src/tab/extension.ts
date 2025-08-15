@@ -6,7 +6,7 @@ import type {
   SearchResponse,
 } from '../../../../apps/chrome-extension/src/types/extension'
 
-import { BaseExtension } from '../../../../apps/chrome-extension/src/services/extensionRegistry'
+import { BaseExtension } from '../../../../apps/chrome-extension/src/services/BaseExtension'
 import { getExtensionIconUrl } from '../../../../apps/chrome-extension/src/utils/urlUtils'
 import {
   addTabToBookmarks,

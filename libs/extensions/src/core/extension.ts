@@ -5,16 +5,13 @@ import type {
   SearchResponse,
 } from '../../../../apps/chrome-extension/src/types/extension'
 
-import {
-  BaseExtension,
-  ExtensionRegistry,
-} from '../../../../apps/chrome-extension/src/services/extensionRegistry'
+import { BaseExtension } from '../../../../apps/chrome-extension/src/services/BaseExtension'
+import { ExtensionRegistry } from '../../../../apps/chrome-extension/src/services/extensionRegistry'
 import {
   getCommands,
   handleSearchCommands,
   openSettings,
   openUrl,
-  performSearch,
   reloadExtensions,
 } from './actions'
 import {
@@ -123,12 +120,6 @@ class CoreExtension extends BaseExtension {
             success: false,
             error: 'URL is required for this action',
           }
-
-        case CoreCommandId.PERFORM_SEARCH: {
-          // Extract query from metadata, allowing empty/undefined query
-          const query = payload?.metadata?.['query'] as string | undefined
-          return performSearch(query)
-        }
 
         default:
           return {

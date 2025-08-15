@@ -1,4 +1,4 @@
-import type { DebouncedFunction } from 'es-toolkit'
+import type { Subscription } from 'rxjs'
 import type {
   Command,
   FrontendAction,
@@ -6,14 +6,13 @@ import type {
   SearchResult,
 } from '../types/extension'
 import type { Theme } from '../types/settings'
-import { clamp, debounce } from 'es-toolkit'
+import { clamp } from 'es-toolkit'
 import { create } from 'zustand'
-
-import { CORE_EXTENSION_ID, CoreCommandId } from '../../../../libs/extensions/src/core/constants'
 
 import { getContentBroker, getPopupBroker } from '../services/messageBroker'
 import { settingsBroker } from '../services/settingsBroker'
 import copyToClipboard from '../utils/clipboardUtils'
+import { createLogger } from '../utils/logger'
 import createStoreLogger from '../utils/storeLogger'
 import { detectWindowContext, isPopupMode } from '../utils/windowUtils'
 
@@ -33,6 +32,9 @@ interface OmniTabStore extends OmniTabState {
   isActionsMenuOpen: boolean
   actionsMenuSelectedIndex: number
 
+  // Search Results Subscription
+  resultsSubscription?: Subscription
+
   // Atomic State Actions
   setIsOpen: (isOpen: boolean) => void
   setQuery: (query: string) => void
@@ -43,8 +45,7 @@ interface OmniTabStore extends OmniTabState {
   setTheme: (theme: Theme) => void
   setViewMode: (mode: ViewMode) => void
   setIsFirstRun: (isFirstRun: boolean) => void
-  setActiveExtension: ((extensionId?: string, commandId?: string) => void)
-    & ((payload?: { extensionId: string, commandId: string }) => void)
+  setActiveCommand: (command?: Command) => void
   setActionsMenuOpen: (isOpen: boolean) => void
   setActionsMenuSelectedIndex: (index: number) => void
 
@@ -56,7 +57,9 @@ interface OmniTabStore extends OmniTabState {
   closeActionsMenu: () => void
 
   // Async Actions (Side Effects)
-  performSearch: DebouncedFunction<(query: string) => Promise<void>>
+  setupSearchSubscription: () => void
+  updateSearchQuery: (query: string) => void
+  stopSearch: () => void
   executeAction: (resultId: string, actionId: string) => Promise<void>
   completeFirstRun: () => Promise<void>
   handleFrontendAction: (response: {
@@ -73,12 +76,12 @@ const initialState: OmniTabState = {
   results: [],
   loading: false,
   error: undefined,
-  activeExtension: undefined,
   activeCommand: undefined,
 }
 
 // Configure devtools for Chrome extension environment
 const isDevMode = process.env.NODE_ENV === 'development'
+const logger = createLogger('OmniTabStore')
 
 // Create store with atomic actions
 export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
@@ -96,6 +99,7 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
   isFirstRun: false, // Will be loaded from storage
   isActionsMenuOpen: false,
   actionsMenuSelectedIndex: 0,
+  resultsSubscription: undefined,
 
   // Atomic State Actions
   setIsOpen: (isOpen: boolean) => set({ isOpen }, false),
@@ -130,31 +134,7 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
 
   setIsFirstRun: (isFirstRun: boolean) => set({ isFirstRun }, false),
 
-  setActiveExtension: (
-    extensionIdOrPayload?: string | { extensionId: string, commandId: string },
-    commandId?: string,
-  ) => {
-    if (
-      typeof extensionIdOrPayload === 'object'
-      && extensionIdOrPayload !== null
-    ) {
-      // Legacy object format
-      set(
-        {
-          activeExtension: extensionIdOrPayload.extensionId,
-          activeCommand: extensionIdOrPayload.commandId,
-        },
-        false,
-      )
-    }
-    else {
-      // New format
-      set(
-        { activeExtension: extensionIdOrPayload, activeCommand: commandId },
-        false,
-      )
-    }
-  },
+  setActiveCommand: (command?: Command) => set({ activeCommand: command }, false),
 
   setActionsMenuOpen: (isOpen: boolean) =>
     set({ isActionsMenuOpen: isOpen }, false),
@@ -187,7 +167,6 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
   open: () => {
     get().setIsOpen(true)
     get().setSelectedIndex(0)
-    // Don't set loading here - results should already be preloaded
   },
 
   close: () => {
@@ -202,18 +181,13 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
     }
 
     // Normal close behavior for content script mode
+    get().stopSearch() // Stop any active streaming search
     get().setIsOpen(false)
     get().setQuery('')
     get().setSelectedIndex(0)
     get().setError(undefined)
-    get().setActiveExtension(undefined, undefined)
+    get().setActiveCommand(undefined)
     get().closeActionsMenu()
-
-    // Preload results for next open in background
-    setTimeout(() => {
-      const { performSearch } = get()
-      performSearch('')
-    }, 100) // Small delay to avoid blocking close animation
   },
 
   toggleActionsMenu: () => {
@@ -245,46 +219,73 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
 
   // Async Actions (Side Effects)
 
-  performSearch: debounce(async (query: string) => {
-    const { viewMode } = get()
+  setupSearchSubscription: () => {
+    const state = get()
+    const { viewMode } = state
+
+    // Clean up existing subscription
+    if (state.resultsSubscription) {
+      state.resultsSubscription.unsubscribe()
+    }
+
+    const broker = viewMode === 'popup' ? getPopupBroker() : getContentBroker()
+
+    // Subscribe to search results from the broker
+    const subscription = broker.getSearchResults().subscribe({
+      next: ({ results, activeCommand }) => {
+        logger.info(`Received ${results.length} search results from broker${activeCommand ? ` with active command: ${activeCommand.name}` : ''}`)
+        get().setResults(results)
+        get().setLoading(false)
+        get().setError(undefined)
+        get().setActiveCommand(activeCommand)
+      },
+      error: (error: Error) => {
+        logger.error('Search results error:', error)
+        get().setError(error.message || 'Search failed')
+        get().setLoading(false)
+        get().setResults([])
+      },
+    })
+
+    set({ resultsSubscription: subscription }, false)
+    logger.info('Search subscription established')
+  },
+
+  updateSearchQuery: (query: string) => {
+    const state = get()
+    const { viewMode } = state
+
+    logger.info(`Updating search query: "${query}" in ${viewMode} mode`)
+
+    // Start loading state for immediate feedback
+    get().setLoading(true)
+    get().setError(undefined)
+
+    const broker = viewMode === 'popup' ? getPopupBroker() : getContentBroker()
 
     try {
-      get().setLoading(true)
-
-      const broker
-        = viewMode === 'popup' ? getPopupBroker() : getContentBroker()
-
-      // Use the new PERFORM_SEARCH command via MessageBroker
-      const response = await broker.sendActionRequest(
-        CORE_EXTENSION_ID,
-        CoreCommandId.PERFORM_SEARCH,
-        'execute',
-        undefined,
-        { query: query.trim() },
-      )
-
-      if (response.success && response.data) {
-        const results = response.data as SearchResult[]
-        get().setResults(results)
-        get().setError(undefined)
-      }
-      else {
-        get().setError(response.error || 'Search failed')
-        get().setResults([])
-      }
-
-      get().setLoading(false)
-      // Reset active extension since we're doing global search
-      get().setActiveExtension(undefined, undefined)
+      // Send query to debounced search pipeline
+      broker.updateSearchQuery(query)
     }
-    catch (_error) {
+    catch (error) {
+      logger.error(`Failed to update search query "${query}":`, error)
       get().setError(
-        _error instanceof Error ? _error.message : 'Search failed',
+        error instanceof Error ? error.message : 'Search failed',
       )
       get().setLoading(false)
       get().setResults([])
     }
-  }, 300),
+  },
+
+  stopSearch: () => {
+    const state = get()
+    const { viewMode } = state
+
+    const broker = viewMode === 'popup' ? getPopupBroker() : getContentBroker()
+    broker.stopSearch()
+
+    get().setLoading(false)
+  },
 
   executeAction: async (resultId: string, actionId: string) => {
     const { results, viewMode } = get()
@@ -309,7 +310,7 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
           }
         }
 
-        get().setActiveExtension(extensionId, commandId)
+        get().setActiveCommand(command)
         get().setQuery(queryAlias)
         get().setResults([])
       }
@@ -456,23 +457,27 @@ export const useOmniTabStore = create<OmniTabStore>()((set, get) => ({
 
 // Reactive Subscriptions
 useOmniTabStore.subscribe((state, prev) => {
-  // When isOpen becomes false, reset state
+  // When isOpen becomes false, reset state and stop search
   if (prev.isOpen && !state.isOpen) {
+    useOmniTabStore.getState().stopSearch()
     useOmniTabStore.getState().setQuery('')
     useOmniTabStore.getState().setSelectedIndex(0)
     useOmniTabStore.getState().setError(undefined)
-    useOmniTabStore.getState().setActiveExtension(undefined, undefined)
+    useOmniTabStore.getState().setActiveCommand(undefined)
     useOmniTabStore.getState().closeActionsMenu()
   }
 
-  // When isOpen becomes true, results should already be preloaded
-  // No need to load here to avoid flicker
+  // When isOpen becomes true, load default results
+  if (!prev.isOpen && state.isOpen) {
+    const { updateSearchQuery } = useOmniTabStore.getState()
+    updateSearchQuery('') // Load default results when opening
+  }
 
   // When query changes, trigger search and reset related state
   if (prev.query !== state.query) {
     useOmniTabStore.getState().setSelectedIndex(0)
     useOmniTabStore.getState().closeActionsMenu()
-    useOmniTabStore.getState().performSearch(state.query)
+    useOmniTabStore.getState().updateSearchQuery(state.query)
   }
 
   // When selectedIndex changes, close actions menu
@@ -488,14 +493,6 @@ useOmniTabStore.subscribe((state, prev) => {
     }
   }
 })
-
-// Initialize store
-
-// Preload initial results in background
-setTimeout(() => {
-  const { performSearch } = useOmniTabStore.getState()
-  performSearch('')
-}, 50) // Small delay to let initialization complete
 
 // Load theme from settings
 settingsBroker
@@ -514,12 +511,24 @@ chrome.storage.local.get(['firstRunCompleted'], (result) => {
   }
 })
 
+// Setup search subscription
+setTimeout(() => {
+  const { setupSearchSubscription } = useOmniTabStore.getState()
+  setupSearchSubscription()
+
+  // Load initial results
+  setTimeout(() => {
+    const { updateSearchQuery } = useOmniTabStore.getState()
+    updateSearchQuery('')
+  }, 100)
+}, 100) // Delay to let message brokers initialize
+
 // Expose store to window in development for debugging
 if (isDevMode && typeof window !== 'undefined') {
   // @ts-expect-error - Adding store to window for debugging
   window.omniTabStore = useOmniTabStore
 
   // Subscribe to store changes for logging
-  const logger = createStoreLogger('OmniTab')
-  useOmniTabStore.subscribe(logger)
+  const storeLogger = createStoreLogger('OmniTab')
+  useOmniTabStore.subscribe(storeLogger)
 }

@@ -3,10 +3,13 @@ import type {
   Command,
   ExtensionResponse,
   SearchPayload,
-  SearchResponse,
+  SearchResult,
 } from '../../../../apps/chrome-extension/src/types/extension'
+import type { SearchResponseStream } from '../../../../apps/chrome-extension/src/types/streaming'
 
-import { BaseExtension } from '../../../../apps/chrome-extension/src/services/extensionRegistry'
+import { Observable } from 'rxjs'
+
+import { BaseExtension } from '../../../../apps/chrome-extension/src/services/BaseExtension'
 import { getExtensionIconUrl } from '../../../../apps/chrome-extension/src/utils/urlUtils'
 import { openSearch } from './actions'
 import {
@@ -20,7 +23,7 @@ import {
   SearchCommandId,
   SearchCommandType,
 } from './constants'
-import { generateSearchSuggestions } from './search'
+import { generateImmediateSearchResult, generateSearchSuggestions } from './search'
 
 class SearchExtension extends BaseExtension {
   id = SEARCH_EXTENSION_ID
@@ -42,56 +45,70 @@ class SearchExtension extends BaseExtension {
     },
   ]
 
-  async handleSearch(
+  handleSearch(
     commandId: string,
     payload: SearchPayload,
-  ): Promise<SearchResponse> {
+  ): SearchResponseStream {
     if (commandId !== SearchCommandId.SEARCH) {
       return {
         success: false,
         error: SEARCH_MESSAGES.UNKNOWN_COMMAND(commandId),
+        stream: new Observable<SearchResult[]>((subscriber) => {
+          subscriber.next([])
+          subscriber.complete()
+        }),
       }
     }
 
-    try {
-      // Use default search preferences for now
-      // TODO: In a real implementation, this should come from the settings service
-      const searchPreferences = {
-        engines: {
-          google: {
+    // Use default search preferences for now
+    // TODO: In a real implementation, this should come from the settings service
+    const searchPreferences = {
+      engines: {
+        google: {
+          enabled: true,
+          priority: 1,
+          maxSuggestions: 5,
+          safeSearch: false,
+          cacheConfig: {
             enabled: true,
-            priority: 1,
-            maxSuggestions: 5,
-            safeSearch: false,
-            cacheConfig: {
-              enabled: true,
-              ttl: 86400000, // 24 hours
-              maxSize: 1000,
-            },
+            ttl: 86400000, // 24 hours
+            maxSize: 1000,
           },
         },
-        globalSettings: {
-          enableSuggestions: true,
-          totalMaxSuggestions: 8,
-          suggestionTimeout: 3000,
-        },
-      }
-
-      const suggestions = await generateSearchSuggestions(payload.query, searchPreferences)
-
-      return {
-        success: true,
-        data: suggestions,
-      }
+      },
+      globalSettings: {
+        enableSuggestions: true,
+        totalMaxSuggestions: 8,
+        suggestionTimeout: 3000,
+      },
     }
-    catch (_error) {
-      return {
-        success: false,
-        error:
-          _error instanceof Error
-            ? _error.message
-            : SEARCH_MESSAGES.SEARCH_FAILED,
+
+    const stream = new Observable<SearchResult[]>((subscriber) => {
+      try {
+        // Phase 1: Emit immediate search result
+        const immediateResults = generateImmediateSearchResult(payload.query, searchPreferences)
+        subscriber.next(immediateResults)
+
+        // Phase 2: Fetch and emit enhanced results with suggestions (async)
+        generateSearchSuggestions(payload.query, searchPreferences)
+          .then((enhancedResults) => {
+            subscriber.next(enhancedResults)
+            subscriber.complete()
+          })
+          .catch((error) => {
+            // If suggestions fail, complete with immediate results only
+            console.warn('Search suggestions failed:', error)
+            subscriber.complete()
+          })
       }
+      catch (error) {
+        subscriber.error(error)
+      }
+    })
+
+    return {
+      success: true,
+      stream,
     }
   }
 

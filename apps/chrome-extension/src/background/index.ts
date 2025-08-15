@@ -26,6 +26,9 @@ async function initializeExtensions() {
     await registry.registerExtension(new TopSitesExtension())
     await registry.registerExtension(new SearchExtension())
 
+    // Initialize streaming search after all extensions are registered
+    await registry.initializeStreamingSearch()
+
     // All extensions registered successfully
   }
   catch (_error) {

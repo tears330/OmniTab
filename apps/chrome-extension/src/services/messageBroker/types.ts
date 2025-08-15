@@ -4,6 +4,10 @@ import type {
   ExtensionResponse,
   SearchPayload,
 } from '../../types/extension'
+import type {
+  SearchResponsePromise,
+  SearchResponseStream,
+} from '../../types/streaming'
 
 /**
  * Message wrapper for the message broker system
@@ -30,7 +34,7 @@ export interface ExtensionHandlers {
   handleSearch: (
     commandId: string,
     payload: SearchPayload
-  ) => Promise<ExtensionResponse>
+  ) => Promise<SearchResponsePromise> | SearchResponseStream
   handleAction: (
     commandId: string,
     payload: ActionPayload

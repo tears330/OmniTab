@@ -19,15 +19,24 @@ delete (global as any).window;
 // Mock external dependencies
 const mockSendActionRequest = jest.fn()
 const mockSendSearchRequest = jest.fn()
+const mockUpdateSearchQuery = jest.fn()
+const mockStopSearch = jest.fn()
+const mockGetSearchResults = jest.fn(() => ({ subscribe: jest.fn() }))
 
 jest.mock('../../services/messageBroker', () => ({
   getContentBroker: jest.fn(() => ({
     sendActionRequest: mockSendActionRequest,
     sendSearchRequest: mockSendSearchRequest,
+    updateSearchQuery: mockUpdateSearchQuery,
+    stopSearch: mockStopSearch,
+    getSearchResults: mockGetSearchResults,
   })),
   getPopupBroker: jest.fn(() => ({
     sendActionRequest: mockSendActionRequest,
     sendSearchRequest: mockSendSearchRequest,
+    updateSearchQuery: mockUpdateSearchQuery,
+    stopSearch: mockStopSearch,
+    getSearchResults: mockGetSearchResults,
   })),
 }))
 
@@ -80,7 +89,7 @@ describe('useOmniTabStore', () => {
     store.setTheme('system')
     store.setViewMode('normal')
     store.setIsFirstRun(false)
-    store.setActiveExtension(undefined, undefined)
+    store.setActiveCommand(undefined)
     // availableCommands removed from state
     store.setActionsMenuOpen(false)
     store.setActionsMenuSelectedIndex(0)
@@ -99,6 +108,9 @@ describe('useOmniTabStore', () => {
     // Reset broker mocks
     mockSendActionRequest.mockClear()
     mockSendSearchRequest.mockClear()
+    mockUpdateSearchQuery.mockClear()
+    mockStopSearch.mockClear()
+    mockGetSearchResults.mockClear()
 
     // Setup default mock response to prevent initialization from interfering
     mockSendActionRequest.mockResolvedValue({
@@ -120,7 +132,6 @@ describe('useOmniTabStore', () => {
       expect(result.current.theme).toBe('system')
       expect(result.current.viewMode).toBe('normal')
       expect(result.current.isFirstRun).toBe(false)
-      expect(result.current.activeExtension).toBeUndefined()
       expect(result.current.activeCommand).toBeUndefined()
       // availableCommands removed from state
       expect(result.current.isActionsMenuOpen).toBe(false)
@@ -261,29 +272,42 @@ describe('useOmniTabStore', () => {
       expect(result.current.isFirstRun).toBe(true)
     })
 
-    it('should set active extension with string parameters', () => {
+    it('should set active command with Command object', () => {
       const { result } = renderHook(() => useOmniTabStore())
+      const mockCommand: Command = {
+        id: 'tab.search',
+        name: 'Search Tabs',
+        description: 'Search through open tabs',
+        type: 'search',
+        alias: ['t', 'tab'],
+        immediateAlias: false,
+      }
 
       act(() => {
-        result.current.setActiveExtension('tab', 'search')
+        result.current.setActiveCommand(mockCommand)
       })
 
-      expect(result.current.activeExtension).toBe('tab')
-      expect(result.current.activeCommand).toBe('search')
+      expect(result.current.activeCommand).toEqual(mockCommand)
     })
 
-    it('should set active extension with object parameter (legacy)', () => {
+    it('should clear active command with undefined', () => {
       const { result } = renderHook(() => useOmniTabStore())
+      const mockCommand: Command = {
+        id: 'tab.search',
+        name: 'Search Tabs',
+        type: 'search',
+      }
+
+      // Set first, then clear
+      act(() => {
+        result.current.setActiveCommand(mockCommand)
+      })
+      expect(result.current.activeCommand).toEqual(mockCommand)
 
       act(() => {
-        result.current.setActiveExtension({
-          extensionId: 'history',
-          commandId: 'search',
-        })
+        result.current.setActiveCommand(undefined)
       })
-
-      expect(result.current.activeExtension).toBe('history')
-      expect(result.current.activeCommand).toBe('search')
+      expect(result.current.activeCommand).toBeUndefined()
     })
 
     // setAvailableCommands removed - commands now loaded in backend
@@ -359,7 +383,11 @@ describe('useOmniTabStore', () => {
         result.current.setQuery('test')
         result.current.setSelectedIndex(2)
         result.current.setError('error')
-        result.current.setActiveExtension('tab', 'search')
+        result.current.setActiveCommand({
+          id: 'tab.search',
+          name: 'Search Tabs',
+          type: 'search',
+        })
         result.current.setActionsMenuOpen(true)
       })
 
@@ -371,7 +399,6 @@ describe('useOmniTabStore', () => {
       expect(result.current.query).toBe('')
       expect(result.current.selectedIndex).toBe(0)
       expect(result.current.error).toBeUndefined()
-      expect(result.current.activeExtension).toBeUndefined()
       expect(result.current.activeCommand).toBeUndefined()
       expect(result.current.isActionsMenuOpen).toBe(false)
     })
@@ -633,26 +660,37 @@ describe('useOmniTabStore', () => {
 
         act(() => {
           result.current.setResults(mockResults)
-          result.current.setActiveExtension('tab', 'search')
+          result.current.setActiveCommand({
+            id: 'tab.search',
+            name: 'Search Tabs',
+            type: 'search',
+          })
         })
 
         expect(result.current.results).toEqual(mockResults)
-        expect(result.current.activeExtension).toBe('tab')
-        expect(result.current.activeCommand).toBe('search')
+        expect(result.current.activeCommand).toEqual({
+          id: 'tab.search',
+          name: 'Search Tabs',
+          type: 'search',
+        })
       })
 
-      it('should handle clearing active extension', () => {
+      it('should handle clearing active command', () => {
         const { result } = renderHook(() => useOmniTabStore())
+        const mockCommand: Command = {
+          id: 'tab.search',
+          name: 'Search Tabs',
+          type: 'search',
+        }
 
         act(() => {
-          result.current.setActiveExtension('tab', 'search')
+          result.current.setActiveCommand(mockCommand)
         })
-        expect(result.current.activeExtension).toBe('tab')
+        expect(result.current.activeCommand).toEqual(mockCommand)
 
         act(() => {
-          result.current.setActiveExtension(undefined, undefined)
+          result.current.setActiveCommand(undefined)
         })
-        expect(result.current.activeExtension).toBeUndefined()
         expect(result.current.activeCommand).toBeUndefined()
       })
 
@@ -681,17 +719,74 @@ describe('useOmniTabStore', () => {
         expect(result.current.error).toBeUndefined()
       })
 
-      it('should verify performSearch function exists and is debounced', () => {
+      it('should initialize streaming search and subscribe to results', async () => {
         const { result } = renderHook(() => useOmniTabStore())
 
-        // Verify the function exists and is callable
-        expect(typeof result.current.performSearch).toBe('function')
-        expect(result.current.performSearch.cancel).toBeDefined() // debounced functions have cancel method
+        // Mock streaming subscription
+        const mockSubscribe = jest.fn(() => ({ unsubscribe: jest.fn() }))
+        mockGetSearchResults.mockReturnValue({ subscribe: mockSubscribe })
 
-        // Test that function doesn't throw
-        expect(() => {
-          result.current.performSearch('test')
-        }).not.toThrow()
+        // Manually trigger subscription setup since store uses setTimeout
+        act(() => {
+          result.current.setupSearchSubscription()
+        })
+
+        // Should set up the subscription
+        expect(mockGetSearchResults).toHaveBeenCalled()
+        expect(mockSubscribe).toHaveBeenCalled()
+      })
+
+      it('should handle streaming search results with activeCommand', () => {
+        const { result } = renderHook(() => useOmniTabStore())
+        const mockResults: SearchResult[] = [
+          {
+            id: 'tab-1',
+            title: 'Test Tab',
+            type: 'tab',
+            actions: [],
+          },
+        ]
+        const mockActiveCommand: Command = {
+          id: 'tab.search',
+          name: 'Search Tabs',
+          type: 'search',
+        }
+
+        // Mock subscription callback
+        let subscriptionCallback: any
+        const mockSubscribe = jest.fn((callback) => {
+          subscriptionCallback = callback.next || callback
+          return { unsubscribe: jest.fn() }
+        })
+        mockGetSearchResults.mockReturnValue({ subscribe: mockSubscribe })
+
+        // Set up the subscription manually
+        act(() => {
+          result.current.setupSearchSubscription()
+        })
+
+        // Simulate receiving streaming results
+        act(() => {
+          if (subscriptionCallback) {
+            subscriptionCallback({ results: mockResults, activeCommand: mockActiveCommand })
+          }
+        })
+
+        const state = useOmniTabStore.getState()
+        expect(state.results).toEqual(mockResults)
+        expect(state.activeCommand).toEqual(mockActiveCommand)
+        expect(state.loading).toBe(false)
+      })
+
+      it('should update search query via streaming when query changes', () => {
+        const { result } = renderHook(() => useOmniTabStore())
+
+        act(() => {
+          result.current.setQuery('test query')
+        })
+
+        // Should call updateSearchQuery on the broker for streaming
+        expect(mockUpdateSearchQuery).toHaveBeenCalledWith('test query')
       })
     })
 
@@ -796,8 +891,8 @@ describe('useOmniTabStore', () => {
           await result.current.executeAction('command-tab.search', 'execute')
         })
 
-        expect(result.current.activeExtension).toBe('tab')
-        expect(result.current.activeCommand).toBe('search')
+        // With streaming architecture, activeCommand is set from backend, not frontend
+        // Frontend just sets the query with alias
         expect(result.current.query).toBe('t ') // First alias with space
         expect(result.current.results).toEqual([])
       })
@@ -971,8 +1066,7 @@ describe('useOmniTabStore', () => {
           )
         })
 
-        expect(result.current.activeExtension).toBe('custom')
-        expect(result.current.activeCommand).toBe('search')
+        // With streaming architecture, activeCommand is set from backend
         expect(result.current.query).toBe('') // No alias, so empty query
       })
     })
@@ -1181,11 +1275,10 @@ describe('useOmniTabStore', () => {
       const { result } = renderHook(() => useOmniTabStore())
 
       act(() => {
-        result.current.setActiveExtension(null as any)
+        result.current.setActiveCommand(null as any)
       })
 
-      expect(result.current.activeExtension).toBeNull()
-      expect(result.current.activeCommand).toBeUndefined()
+      expect(result.current.activeCommand).toBeNull()
     })
   })
 
@@ -1509,7 +1602,11 @@ describe('useOmniTabStore', () => {
         result.current.setQuery('test query')
         result.current.setSelectedIndex(2)
         result.current.setError('test error')
-        result.current.setActiveExtension('tab', 'search')
+        result.current.setActiveCommand({
+          id: 'tab.search',
+          name: 'Search Tabs',
+          type: 'search',
+        })
         result.current.setActionsMenuOpen(true)
       })
 
@@ -1525,7 +1622,7 @@ describe('useOmniTabStore', () => {
       expect(result.current.query).toBe('')
       expect(result.current.selectedIndex).toBe(0)
       expect(result.current.error).toBeUndefined()
-      expect(result.current.activeExtension).toBeUndefined()
+      expect(result.current.activeCommand).toBeUndefined()
       expect(result.current.isActionsMenuOpen).toBe(false)
     })
 

@@ -73,22 +73,22 @@ omnitab/
 │  ┌─────────────────┐    ┌─────────────────────────────────────────────────┐ │
 │  │   omniTabStore  │    │              React Components                   │ │
 │  │                 │    │  ┌─────────────┐  ┌─────────────┐               │ │
-│  │ • performSearch │◄───┤  │ SearchInput │  │ ResultsList │               │ │
-│  │ • results[]     │    │  └─────────────┘  └─────────────┘               │ │
-│  │ • loading       │    └─────────────────────────────────────────────────┘ │
-│  │ • No commands!  │                                                        │
-│  └─────────────────┘                                                        │
+│  │ • results[]     │◄───┤  │ SearchInput │  │ ResultsList │               │ │
+│  │ • loading       │    │  └─────────────┘  └─────────────┘               │ │
+│  │ • activeCommand │    │                                                 │ │
+│  │   (Command obj) │    │  Shows active command indicator (e.g., "Tab")  │ │
+│  └─────────────────┘    └─────────────────────────────────────────────────┘ │
 │           │                                                                  │
 │           ▼ contentMessageBroker / popupMessageBroker                       │
 └───────────┼──────────────────────────────────────────────────────────────────┘
             │
-            │ { query: "search term" }
+            │ { query: "t " } (preserves spaces for alias parsing)
             │
 ┌───────────▼──────────────────────────────────────────────────────────────────┐
 │                           BACKEND (Service Worker)                          │
 ├─────────────────────────────────────────────────────────────────────────────┤
-│                              │ backgroundMessageBroker                       │
-│                              ▼                                               │
+│                │ backgroundMessageBroker (Multi-Frontend Support)           │
+│                ▼                                                             │
 │  ┌─────────────────────────────────────────────────────────────────────────┐ │
 │  │                         CoreExtension                                   │ │
 │  │  ┌─────────────────────┐                                               │ │
@@ -107,22 +107,27 @@ omnitab/
 │  ┌─────────────────────────────────────────────────────────────────────────┐ │
 │  │                      ExtensionRegistry                                  │ │
 │  │  ┌─────────────────────────────────────────────────────────────────┐   │ │
-│  │  │  performDirectSearch(query)                                     │   │ │
+│  │  │  🌊 STREAMING SEARCH PIPELINE                                   │   │ │
 │  │  │  ┌─────────────────────────────────────────────────────────────┐│   │ │
-│  │  │  │ 1. await getEnabledCommands()                              ││   │ │
-│  │  │  │ 2. searchAllExtensions(query, commands)                    ││   │ │
-│  │  │  │ 3. Return unified SearchResult[]                           ││   │ │
+│  │  │  │ 1. StreamingSearchService (RxJS Observables)              ││   │ │
+│  │  │  │ 2. Debounced query processing (300ms)                     ││   │ │
+│  │  │  │ 3. Alias parsing & command detection                      ││   │ │
+│  │  │  │ 4. Multi-extension parallel search                        ││   │ │
+│  │  │  │ 5. Real-time result aggregation                           ││   │ │
+│  │  │  │ 6. Time-windowed delivery (50ms fast, 1500ms cutoff)      ││   │ │
+│  │  │  │ 7. Return: { results[], activeCommand }                   ││   │ │
 │  │  │  └─────────────────────────────────────────────────────────────┘│   │ │
 │  │  └─────────────────────────────────────────────────────────────────┘   │ │
 │  └─────────────────────────────────────────────────────────────────────────┘ │
 │                              │                                               │
-│                              ▼                                               │
+│                              ▼ RxJS Observable Stream                        │
 │  ┌─────────────────────────────────────────────────────────────────────────┐ │
-│  │                        Extension Ecosystem                              │ │
+│  │                   🏗️ StreamingSearchService                             │ │
 │  │  ┌─────────────┐ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐       │ │
 │  │  │TabExtension │ │HistoryExt   │ │ BookmarkExt │ │ TopSitesExt │  ...  │ │
 │  │  │             │ │             │ │             │ │             │       │ │
-│  │  │handleSearch │ │handleSearch │ │handleSearch │ │handleSearch │       │ │
+│  │  │📡 Observable│ │📡 Observable│ │📡 Observable│ │📡 Observable│       │ │
+│  │  │or Promise   │ │or Promise   │ │or Promise   │ │or Promise   │       │ │
 │  │  └─────────────┘ └─────────────┘ └─────────────┘ └─────────────┘       │ │
 │  └─────────────────────────────────────────────────────────────────────────┘ │
 │                              │                                               │
@@ -134,11 +139,24 @@ omnitab/
 └─────────────────────────────────────────────────────────────────────────────┘
 
 Key Benefits:
-• Single source of truth for commands (backend only)
-• Reduced MessageBroker payload (query only, no command passing)  
-• Better caching and performance (commands loaded once in backend)
-• Simplified frontend state (no availableCommands management)
-• Centralized search coordination through ExtensionRegistry
+🌊 **Stream-Based Architecture:**
+• RxJS Observables for real-time, reactive search results
+• Debounced input processing (300ms) with race condition protection
+• Time-windowed result delivery (50ms fast window, 1500ms cutoff)
+• Multi-frontend streaming support (all tabs receive updates)
+• Optimized performance with structured logging (perfLogger)
+
+🏗️ **Simplified State Management:**
+• Single activeCommand object (vs separate extensionId/commandId strings)
+• Backend-first command detection and propagation
+• Eliminated complex result post-processing logic
+• Reduced MessageBroker payload complexity
+
+🚀 **Enhanced Performance:**
+• Parallel extension search execution
+• Latest-only result aggregation (no accumulation)
+• Automatic cleanup of disconnected frontends
+• Query trimming fix preserves alias parsing ("t " vs "t")
 ```
 
 ## Core Architecture Principles
@@ -147,7 +165,40 @@ Key Benefits:
 
 All business logic, data processing, and Chrome API interactions happen in the service worker. The frontend is purely presentational.
 
-### 2. Message-Based Communication
+### 2. Backend-First Stream-Based Search Architecture
+
+All search operations are centralized in the service worker using RxJS Observables for real-time, reactive results:
+
+```typescript
+// Backend streaming search pipeline (service worker)
+setupDebouncedSearchPipeline(): Observable<{ results: SearchResult[], activeCommand?: Command }> {
+  return this.searchSubject.pipe(
+    debounceTime(300),                    // Debounced input processing
+    switchMap(query => executeSearch),    // Race condition protection
+    share()                               // Multiple subscribers support
+  )
+}
+```
+
+**Backend-First Principles**:
+- **All Logic in Service Worker** - Command parsing, extension coordination, result processing
+- **Frontend Sends Query Only** - No command state or business logic in frontend
+- **Single Source of Truth** - Backend manages enabled commands and active command detection
+- **Streaming Results** - Backend streams processed results to all active frontends
+
+**Key Components**:
+- **StreamingSearchService** - Backend RxJS-based reactive search orchestration
+- **Multi-Frontend Broadcasting** - Backend `Map<string, { source, tabId }>` supports all active tabs/popups
+- **Backend Command Detection** - Alias parsing and `activeCommand` determination in service worker
+- **Performance Logging** - Backend structured tracking with `perfLogger.time()` and `perfLogger.trace()`
+
+**Benefits**:
+- 🌊 Real-time results as extensions complete (no waiting for slowest)
+- 🚀 Parallel execution with `Observable.merge()` and race condition protection
+- 🏗️ Simplified frontend state with single `activeCommand?: Command` object from backend
+- 🔧 Backend query preservation for alias parsing ("t " not trimmed to "t")
+
+### 3. Message-Based Communication
 
 Frontend and backend communicate through a message broker system:
 
@@ -156,7 +207,7 @@ Frontend and backend communicate through a message broker system:
 - **Search Flow**: `getContentBroker()`/`getPopupBroker()` → `backgroundMessageBroker` → Extensions
 - **Settings**: Use `settingsBroker` for frontend, `settingsService` for backend
 
-### 3. Extension-Based Architecture
+### 4. Extension-Based Architecture
 
 Features are organized as pluggable extensions in the extensions library:
 
@@ -183,34 +234,6 @@ Each extension follows this structure:
 - `HELP` - Opens help documentation
 - `RELOAD` - Reloads extension registry
 - `GET_COMMANDS` - Returns available commands for system introspection
-
-### 4. Backend-First Search Architecture
-
-Search operations are centralized in the service worker:
-
-```typescript
-// Frontend initiates search via specific broker
-const broker = viewMode === 'popup' ? getPopupBroker() : getContentBroker()
-const response = await broker.sendActionRequest(
-  CORE_EXTENSION_ID,
-  CoreCommandId.PERFORM_SEARCH,
-  'execute',
-  undefined,
-  { query: searchQuery },
-)
-
-// Backend processes search in ExtensionRegistry
-async performDirectSearch(query: string): Promise<SearchResult[]> {
-  const availableCommands = await this.getEnabledCommands()
-  // Search across all enabled extensions and return unified results
-}
-```
-
-**Benefits**:
-- Single source of truth for command loading
-- Reduced MessageBroker payload size
-- Better performance and caching opportunities
-- Simplified frontend state management
 
 ### 5. Frontend Action Pattern
 
@@ -303,22 +326,23 @@ Using @antfu/eslint-config with flat config:
 
 ### Search System
 
-**Backend-First Architecture**: All search operations happen in the service worker for optimal performance.
+**Backend-First Stream-Based Architecture**: All search operations are centralized in the service worker using RxJS Observables for real-time, reactive results.
 
-- **Search Flow**:
-  1. Frontend sends search query via `MessageBroker` to `CoreExtension.PERFORM_SEARCH`
-  2. Backend uses `ExtensionRegistry.performDirectSearch()` to execute search
-  3. Backend loads enabled commands and performs search across all extensions
-  4. Results are processed, deduplicated, and sorted before returning to frontend
+- **Backend-Controlled Streaming Flow**:
+  1. Frontend sends query updates via `MessageBroker` (preserves "t " for alias parsing)
+  2. **Backend** `StreamingSearchService` processes with debounced pipeline (300ms)
+  3. **Backend** alias parsing detects active commands (`parseCommandWithNonSpace()`)
+  4. **Backend** parallel extension search execution via `Observable.merge()`
+  5. **Backend** time-windowed result delivery (50ms fast, 1500ms cutoff)
+  6. **Backend** streams results to all active frontends with `{ results[], activeCommand }`
 
-- **Command Parsing**: `parseCommand()` extracts command and search term
-- **Fuzzy Matching**: Fuse.js with intelligent scoring
-  - Case-insensitive search (`isCaseSensitive: false`)
-  - Threshold: 0.5 for lenient matching
-  - Minimum match character length: 1
-- **Category Filters**: Prefixes like "tab", "history", "bookmark"
-- **Priority**: Tabs > History > Bookmarks > Top Sites
-- **Empty Query Support**: Backend provides default results for preloading
+- **Backend-Only Logic**: All command detection, extension coordination, and result processing in service worker
+- **Performance**: 
+  - Backend structured logging with `perfLogger.time()` and `perfLogger.trace()`
+  - Backend latest-only result aggregation (no accumulation overhead)
+  - Backend race condition protection via `switchMap()`
+- **Multi-Frontend Support**: Backend broadcasts to all active tabs/popups simultaneously
+- **Enhanced UX**: Results appear as extensions complete (no waiting for slowest)
 
 ### Settings Management
 
@@ -435,21 +459,31 @@ See `CONTRIBUTING.md` for detailed commit guidelines.
 
 ### Search Architecture Details
 
-**Backend Components**:
-- `ExtensionRegistry.performDirectSearch()` - Central search coordinator
-- `CoreExtension.PERFORM_SEARCH` - Entry point from frontend
-- `core/actions.ts#performSearch` - Action implementation following best practices
+**Streaming Components**:
+- `StreamingSearchService` - RxJS-based reactive search orchestration
+- `ExtensionRegistry.initializeStreamingSearch()` - Coordinates streaming setup
+- `SearchResultProcessor.processAndSort()` - Result processing and deduplication
+- `BackgroundMessageBroker` - Multi-frontend result broadcasting
 
 **Frontend Integration**:
-- `omniTabStore.performSearch()` - Debounced search function (300ms)
-- No more `availableCommands` state management in frontend
-- Direct MessageBroker communication with CoreExtension
+- `omniTabStore` - Simplified state with single `activeCommand?: Command`
+- `contentMessageBroker.updateSearchQuery()` - Query streaming without trimming
+- `getSearchResults()` Observable subscription for real-time updates
 
-**Key Changes from Previous Architecture**:
-- Commands are loaded in backend only (single source of truth)
-- Frontend doesn't manage command state anymore
-- Search payload reduced (only query parameter needed)
-- Better performance through backend-side command caching
+**Stream Pipeline Architecture**:
+```typescript
+// Query Input → Debounce → Parse → Search → Aggregate → Deliver
+searchSubject
+  .pipe(debounceTime(300))           // User typing pause
+  .pipe(switchMap(executeSearch))    // Cancel previous searches  
+  .pipe(share())                     // Multi-subscriber support
+```
+
+**Performance Optimizations**:
+- Time-windowed delivery prevents UI blocking
+- Latest-only result maps reduce memory overhead  
+- Structured performance logging with perfLogger
+- Multi-frontend broadcasting eliminates tab-switch issues
 
 ## Common Patterns
 
@@ -479,13 +513,15 @@ See `CONTRIBUTING.md` for detailed commit guidelines.
 
 **Remember**:
 
-- Business logic in service worker (including all search operations)
-- Frontend is presentation only (no command state management)
-- Use message broker for communication
-- Search flows through CoreExtension.PERFORM_SEARCH → ExtensionRegistry.performDirectSearch()
+- **Backend-First Stream-Based Search**: All search logic in service worker using RxJS Observables
+- **Frontend Sends Query Only**: No command state or business logic in frontend
+- **Backend Streams Results**: Service worker coordinates extensions and streams to all frontends
+- Multi-frontend message broker supports simultaneous tab/popup updates
+- Backend query preservation essential for alias parsing ("t " not "t")
+- Backend structured logging with `perfLogger.time()` and `perfLogger.trace()`
 - Follow eslint rules (no semicolons!)
-- Extract logic to actions.ts following best practices
-- Test edge cases and the new search architecture
+- Extract logic to actions.ts following best practices  
+- Test backend streaming architecture and multi-frontend scenarios
 - The project uses `pnpm` as package manager
 
 ## Commit Rules for AI Assistants

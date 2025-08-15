@@ -111,3 +111,26 @@ export async function generateSearchSuggestions(
     ]
   }
 }
+
+/**
+ * Generate immediate search result (for progressive enhancement)
+ */
+export function generateImmediateSearchResult(
+  query: string,
+  preferences: SearchPreferences,
+): SearchResult[] {
+  const trimmedQuery = query?.trim() || ''
+
+  // When query is empty, show default search option
+  if (!trimmedQuery) {
+    return [
+      createDirectSearchResult('', DEFAULT_SEARCH_ENGINE.url, `Search on ${DEFAULT_SEARCH_ENGINE.name}`),
+    ]
+  }
+
+  // Return immediate direct search option
+  const directSearchUrl = searchService.getDirectSearchUrl(trimmedQuery, preferences)
+  const directSearchResult = createDirectSearchResult(trimmedQuery, directSearchUrl)
+
+  return [directSearchResult]
+}

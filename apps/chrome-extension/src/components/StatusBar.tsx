@@ -1,7 +1,7 @@
 /**
  * Status bar showing shortcuts and loading state for extension architecture
  */
-import type { SearchResult } from '../types/extension'
+import type { Command, SearchResult } from '../types/extension'
 
 import { useOmniTabStore } from '../stores/omniTabStore'
 import ActionsMenu from './ActionsMenu'
@@ -12,7 +12,7 @@ interface StatusBarProps {
   selectedIndex: number
   selectedResult?: SearchResult
   loading: boolean
-  activeCommand?: string
+  activeCommand?: Command
   error?: string
 }
 
@@ -95,7 +95,7 @@ export default function StatusBar({
                 {activeCommand && (
                   <>
                     <span>•</span>
-                    <span className="text-blue-400">{activeCommand}</span>
+                    <span className="text-blue-400">{activeCommand.name}</span>
                   </>
                 )}
               </>

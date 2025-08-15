@@ -1,10 +1,22 @@
+// Mock ExtensionRegistry before any imports
 import type {
   ActionPayload,
   ExtensionResponse,
   SearchPayload,
 } from '../../types/extension'
 
+import { ExtensionRegistry } from '../extensionRegistry'
 import { BackgroundMessageBroker } from '../messageBroker/BackgroundMessageBroker'
+
+jest.mock('../extensionRegistry', () => ({
+  ExtensionRegistry: {
+    getInstance: jest.fn().mockReturnValue({
+      getSearchResults: jest.fn().mockReturnValue({ subscribe: jest.fn() }),
+      updateSearchQuery: jest.fn(),
+      stopSearch: jest.fn(),
+    }),
+  },
+}))
 
 // Mock chrome APIs
 const mockChrome = {
@@ -18,15 +30,23 @@ const mockChrome = {
   },
   tabs: {
     sendMessage: jest.fn(),
+    onRemoved: {
+      addListener: jest.fn(),
+    },
   },
 };
 
 // Replace global chrome object
 (global as any).chrome = mockChrome
 
+// Get reference to mocked methods
+const mockRegistry = ExtensionRegistry.getInstance()
+const mockGetSearchResults = mockRegistry.getSearchResults as jest.MockedFunction<typeof mockRegistry.getSearchResults>
+
 describe('backgroundMessageBroker', () => {
   let broker: BackgroundMessageBroker
   let messageListener: any
+  let tabRemovedListener: any
 
   beforeEach(() => {
     jest.clearAllMocks()
@@ -36,14 +56,26 @@ describe('backgroundMessageBroker', () => {
       messageListener = listener
     })
 
+    // Capture the tab removed listener
+    mockChrome.tabs.onRemoved.addListener.mockImplementation((listener) => {
+      tabRemovedListener = listener
+    })
+
     broker = new BackgroundMessageBroker()
   })
 
   describe('constructor', () => {
-    it('should set up message listener', () => {
+    it('should set up message listener and tab removal listener', () => {
       expect(mockChrome.runtime.onMessage.addListener).toHaveBeenCalledWith(
         expect.any(Function),
       )
+      expect(mockChrome.tabs.onRemoved.addListener).toHaveBeenCalledWith(
+        expect.any(Function),
+      )
+    })
+
+    it('should set up streaming search results from registry', () => {
+      expect(mockGetSearchResults).toHaveBeenCalled()
     })
   })
 
@@ -232,6 +264,91 @@ describe('backgroundMessageBroker', () => {
       )
     })
 
+    it('should handle register-frontend messages', async () => {
+      const sender = { tab: { id: 123 } }
+      const brokerMessage = {
+        source: 'content' as const,
+        id: 'msg-reg',
+        message: {
+          extensionId: 'core',
+          commandId: 'streaming-search',
+          type: 'register-frontend',
+          payload: {},
+        },
+      }
+
+      messageListener(brokerMessage, sender)
+
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0)
+      })
+
+      expect(broker.getActiveFrontendsCount()).toBe(1)
+      expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(
+        123,
+        expect.objectContaining({
+          type: 'broker-response',
+          response: { success: true },
+        }),
+      )
+    })
+
+    it('should handle update-query messages', async () => {
+      const sender = { tab: { id: 123 } }
+      const brokerMessage = {
+        source: 'content' as const,
+        id: 'msg-query',
+        message: {
+          extensionId: 'core',
+          commandId: 'streaming-search',
+          type: 'update-query',
+          payload: { query: 'test search' },
+        },
+      }
+
+      messageListener(brokerMessage, sender)
+
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0)
+      })
+
+      expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(
+        123,
+        expect.objectContaining({
+          type: 'broker-response',
+          response: { success: true },
+        }),
+      )
+    })
+
+    it('should handle stop-search messages', async () => {
+      const sender = { tab: { id: 123 } }
+      const brokerMessage = {
+        source: 'content' as const,
+        id: 'msg-stop',
+        message: {
+          extensionId: 'core',
+          commandId: 'streaming-search',
+          type: 'stop-search',
+          payload: {},
+        },
+      }
+
+      messageListener(brokerMessage, sender)
+
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0)
+      })
+
+      expect(mockChrome.tabs.sendMessage).toHaveBeenCalledWith(
+        123,
+        expect.objectContaining({
+          type: 'broker-response',
+          response: { success: true },
+        }),
+      )
+    })
+
     it('should handle unknown message types', async () => {
       const handlers = {
         handleSearch: jest.fn(),
@@ -307,6 +424,104 @@ describe('backgroundMessageBroker', () => {
 
       expect(handlers.handleSearch).toHaveBeenCalled()
       expect(mockChrome.tabs.sendMessage).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('multi-frontend support', () => {
+    it('should track multiple active frontends', async () => {
+      // Register content frontend
+      const contentMessage = {
+        source: 'content' as const,
+        id: 'msg-1',
+        message: {
+          extensionId: 'core',
+          commandId: 'streaming-search',
+          type: 'register-frontend',
+          payload: {},
+        },
+      }
+      messageListener(contentMessage, { tab: { id: 123 } })
+
+      // Register popup frontend
+      const popupMessage = {
+        source: 'popup' as const,
+        id: 'msg-2',
+        message: {
+          extensionId: 'core',
+          commandId: 'streaming-search',
+          type: 'register-frontend',
+          payload: {},
+        },
+      }
+      messageListener(popupMessage, {})
+
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0)
+      })
+
+      expect(broker.getActiveFrontendsCount()).toBe(2)
+    })
+
+    it('should clean up frontends when tab is removed', () => {
+      // Register frontend for tab 123
+      const contentMessage = {
+        source: 'content' as const,
+        id: 'msg-1',
+        message: {
+          extensionId: 'core',
+          commandId: 'streaming-search',
+          type: 'register-frontend',
+          payload: {},
+        },
+      }
+      messageListener(contentMessage, { tab: { id: 123 } })
+
+      expect(broker.getActiveFrontendsCount()).toBe(1)
+
+      // Simulate tab removal
+      tabRemovedListener(123)
+
+      expect(broker.getActiveFrontendsCount()).toBe(0)
+    })
+
+    it('should provide active frontends info for debugging', async () => {
+      // Register multiple frontends
+      const contentMessage = {
+        source: 'content' as const,
+        id: 'msg-1',
+        message: {
+          extensionId: 'core',
+          commandId: 'streaming-search',
+          type: 'register-frontend',
+          payload: {},
+        },
+      }
+      messageListener(contentMessage, { tab: { id: 123 } })
+
+      const popupMessage = {
+        source: 'popup' as const,
+        id: 'msg-2',
+        message: {
+          extensionId: 'core',
+          commandId: 'streaming-search',
+          type: 'register-frontend',
+          payload: {},
+        },
+      }
+      messageListener(popupMessage, {})
+
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0)
+      })
+
+      const info = broker.getActiveFrontendsInfo()
+      expect(info).toHaveLength(2)
+      expect(info).toEqual(
+        expect.arrayContaining([
+          { source: 'content', tabId: 123 },
+          { source: 'popup', tabId: undefined },
+        ]),
+      )
     })
   })
 })
