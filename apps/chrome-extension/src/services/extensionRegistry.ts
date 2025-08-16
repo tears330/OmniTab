@@ -187,33 +187,6 @@ export class ExtensionRegistry {
     this.streamingService.stopSearch()
   }
 
-  /**
-   * Perform direct search across all enabled extensions (for testing and synchronous operations)
-   */
-  async performDirectSearch(query: string): Promise<SearchResult[]> {
-    const results: SearchResult[] = []
-    const searchExtensions = this.getExtensionsWithSearchCommands()
-
-    // Search across all search extensions
-    for (const { extension, commandId } of searchExtensions) {
-      try {
-        const response = await extension.handleSearch(commandId, { query })
-        if (response.success) {
-          // Handle promise-based response
-          if ('data' in response && response.data) {
-            results.push(...response.data)
-          }
-          // Note: Stream responses are handled elsewhere via the streaming service
-        }
-      }
-      catch (error) {
-        this.logger.error(`Search error in extension ${extension.id}:`, error)
-      }
-    }
-
-    return SearchResultProcessor.processAndSort(results)
-  }
-
   // === CLEANUP ===
 
   async destroy(): Promise<void> {

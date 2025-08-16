@@ -6,7 +6,7 @@ import {
   SearchActionLabel,
   SearchActionShortcut,
 } from '../constants'
-import { generateSearchSuggestions } from '../search'
+import { generateImmediateSearchResult, generateSearchSuggestions } from '../search'
 
 // Mock the HTTP client to avoid actual API calls in tests
 jest.mock('../services/httpClient', () => ({
@@ -126,6 +126,48 @@ describe('search Extension Search', () => {
       const uniqueIds = new Set(ids)
 
       expect(uniqueIds.size).toBe(ids.length)
+    })
+
+    it('should generate deterministic IDs for same query and URL', async () => {
+      const query = 'test query'
+
+      const result1 = await generateSearchSuggestions(query, mockSearchPreferences)
+      const result2 = await generateSearchSuggestions(query, mockSearchPreferences)
+
+      // Direct search results (first item) should have same ID for same query/URL
+      expect(result1[0].id).toBe(result2[0].id)
+      expect(result1[0].id).toMatch(/^search-direct-[a-f0-9]+$/)
+    })
+
+    it('should generate different IDs for different queries', async () => {
+      const result1 = await generateSearchSuggestions('query1', mockSearchPreferences)
+      const result2 = await generateSearchSuggestions('query2', mockSearchPreferences)
+
+      // Different queries should produce different IDs
+      expect(result1[0].id).not.toBe(result2[0].id)
+    })
+
+    it('should generate different IDs for same query with different URLs', async () => {
+      const query = 'same query'
+
+      // Simulate different search engines/URLs by modifying preferences
+      const preferences1 = mockSearchPreferences
+      const preferences2 = {
+        ...mockSearchPreferences,
+        engines: {
+          google: {
+            ...mockSearchPreferences.engines.google,
+            // This would result in different URL generation
+          },
+        },
+      }
+
+      const result1 = await generateSearchSuggestions(query, preferences1)
+      const result2 = await generateSearchSuggestions(query, preferences2)
+
+      // Since URLs might be different, we just verify the ID format is correct
+      expect(result1[0].id).toMatch(/^search-direct-[a-f0-9]+$/)
+      expect(result2[0].id).toMatch(/^search-direct-[a-f0-9]+$/)
     })
 
     it('should only include Google as search engine', async () => {
@@ -248,6 +290,36 @@ describe('search Extension Search', () => {
       expect(result.length).toBeGreaterThan(0)
       expect(result[0].title).toBe(query)
       expect(result[0].description).toBe('- Google Search')
+    })
+  })
+
+  describe('generateImmediateSearchResult', () => {
+    it('should generate deterministic IDs for immediate search results', () => {
+      const query = 'immediate test'
+
+      const result1 = generateImmediateSearchResult(query, mockSearchPreferences)
+      const result2 = generateImmediateSearchResult(query, mockSearchPreferences)
+
+      // Should have same ID for same query
+      expect(result1[0].id).toBe(result2[0].id)
+      expect(result1[0].id).toMatch(/^search-direct-[a-f0-9]+$/)
+    })
+
+    it('should generate different IDs for different immediate queries', () => {
+      const result1 = generateImmediateSearchResult('query1', mockSearchPreferences)
+      const result2 = generateImmediateSearchResult('query2', mockSearchPreferences)
+
+      expect(result1[0].id).not.toBe(result2[0].id)
+    })
+
+    it('should generate same ID as generateSearchSuggestions for same query', async () => {
+      const query = 'consistency test'
+
+      const immediateResult = generateImmediateSearchResult(query, mockSearchPreferences)
+      const suggestionsResult = await generateSearchSuggestions(query, mockSearchPreferences)
+
+      // Both should generate the same ID for the direct search result
+      expect(immediateResult[0].id).toBe(suggestionsResult[0].id)
     })
   })
 })

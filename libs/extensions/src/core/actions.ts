@@ -83,24 +83,3 @@ export async function openUrl(url: string): Promise<ExtensionResponse> {
     }
   }
 }
-
-/**
- * Perform search across all extensions
- */
-export async function performSearch(query = ''): Promise<ExtensionResponse> {
-  try {
-    const registry = ExtensionRegistry.getInstance()
-    const results = await registry.performDirectSearch(query)
-    return {
-      success: true,
-      data: results,
-    }
-  }
-  catch (_error) {
-    return {
-      success: false,
-      error:
-        _error instanceof Error ? _error.message : 'Search failed',
-    }
-  }
-}
