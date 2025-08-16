@@ -12,7 +12,7 @@ import type {
 
 import type { BaseExtension } from './BaseExtension'
 import { Subject } from 'rxjs'
-import { createLogger, createPerformanceLogger } from '../utils/logger'
+import { createLogger } from '../utils/logger'
 import {
   buildCommandId,
 } from '../utils/searchUtils'
@@ -31,7 +31,6 @@ export class ExtensionRegistry {
   private streamingService = new StreamingSearchService()
   private searchResultsSubject = new Subject<{ query: string, results: SearchResult[], activeCommand?: Command }>()
   private logger = createLogger('ExtensionRegistry')
-  private perfLogger = createPerformanceLogger('ExtensionRegistry')
 
   private constructor() {}
 
@@ -199,8 +198,12 @@ export class ExtensionRegistry {
     for (const { extension, commandId } of searchExtensions) {
       try {
         const response = await extension.handleSearch(commandId, { query })
-        if (response.success && response.data) {
-          results.push(...response.data)
+        if (response.success) {
+          // Handle promise-based response
+          if ('data' in response && response.data) {
+            results.push(...response.data)
+          }
+          // Note: Stream responses are handled elsewhere via the streaming service
         }
       }
       catch (error) {

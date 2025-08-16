@@ -597,7 +597,7 @@ describe('useOmniTabStore', () => {
         mockSendActionRequest.mockClear()
 
         // Set up mock to return error only for our specific query
-        mockSendActionRequest.mockImplementation((extensionId, commandId, type, resultId, metadata) => {
+        mockSendActionRequest.mockImplementation((_extensionId, _commandId, _type, _resultId, metadata) => {
           if (metadata?.query === 'test query') {
             return Promise.resolve({
               success: false,
@@ -633,7 +633,7 @@ describe('useOmniTabStore', () => {
         })
 
         await act(async () => {
-          result.current.performSearch('')
+          result.current.updateSearchQuery('')
           await new Promise(resolve => setTimeout(resolve, 350))
         })
 
@@ -1512,7 +1512,7 @@ describe('useOmniTabStore', () => {
       })
 
       await act(async () => {
-        result.current.performSearch('test')
+        result.current.updateSearchQuery('test')
         await new Promise(resolve => setTimeout(resolve, 350))
       })
 
@@ -1533,7 +1533,7 @@ describe('useOmniTabStore', () => {
       })
 
       await act(async () => {
-        result.current.performSearch('test')
+        result.current.updateSearchQuery('test')
         await new Promise(resolve => setTimeout(resolve, 350))
       })
 
@@ -1555,7 +1555,7 @@ describe('useOmniTabStore', () => {
       })
 
       await act(async () => {
-        result.current.performSearch('test')
+        result.current.updateSearchQuery('test')
         await new Promise(resolve => setTimeout(resolve, 350))
       })
 
@@ -1570,7 +1570,7 @@ describe('useOmniTabStore', () => {
       })
 
       await act(async () => {
-        result.current.performSearch('test')
+        result.current.updateSearchQuery('test')
         await new Promise(resolve => setTimeout(resolve, 350))
       })
 
