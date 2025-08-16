@@ -44,11 +44,31 @@ function createSearchResultFromSuggestion(suggestion: SearchSuggestion): SearchR
 }
 
 /**
+ * Generate a deterministic hash for the search result ID
+ */
+function generateSearchResultId(query: string, url: string): string {
+  // Simple hash function for deterministic ID generation
+  let hash = 0
+  const input = `${query}|${url}`
+
+  for (let i = 0; i < input.length; i++) {
+    const char = input.charCodeAt(i)
+    hash = ((hash << 5) - hash) + char
+    hash = hash & hash // Convert to 32-bit integer
+  }
+
+  // Convert to positive hex string for deterministic ID
+  const hexHash = Math.abs(hash).toString(16)
+
+  return `search-direct-${hexHash}`
+}
+
+/**
  * Create a direct search result
  */
 function createDirectSearchResult(query: string, url: string, title?: string): SearchResult {
   return {
-    id: `search-direct-${Date.now()}`,
+    id: generateSearchResultId(query, url),
     title: title || query,
     description: '- Google Search',
     icon: DEFAULT_SEARCH_ENGINE.icon,
