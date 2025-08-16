@@ -169,10 +169,23 @@ export class BackgroundMessageBroker {
           )
         }
         else if (type === 'search') {
-          response = await extension.handleSearch(
+          const searchResponse = await extension.handleSearch(
             commandId,
             payload as SearchPayload,
           )
+          // Convert search response to standard extension response
+          if (searchResponse.success) {
+            response = {
+              success: true,
+              data: 'data' in searchResponse ? searchResponse.data : undefined,
+            }
+          }
+          else {
+            response = {
+              success: false,
+              error: searchResponse.error,
+            }
+          }
         }
         else {
           throw new Error(`Unknown message type: ${type}`)

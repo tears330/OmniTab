@@ -55,6 +55,26 @@ describe('settingsService', () => {
       const savedSettings: ExtensionSettings = {
         appearance: { theme: 'dark', viewMode: 'always-popup' },
         commands: { 'test:command': { enabled: false } },
+        search: {
+          engines: {
+            google: {
+              enabled: true,
+              priority: 1,
+              maxSuggestions: 5,
+              safeSearch: false,
+              cacheConfig: {
+                enabled: true,
+                ttl: 86400000,
+                maxSize: 1000,
+              },
+            },
+          },
+          globalSettings: {
+            enableSuggestions: true,
+            totalMaxSuggestions: 8,
+            suggestionTimeout: 3000,
+          },
+        },
         version: 1,
       }
 
@@ -128,6 +148,26 @@ describe('settingsService', () => {
       const testSettings: ExtensionSettings = {
         appearance: { theme: 'light', viewMode: 'in-page' },
         commands: { 'test:command': { enabled: true } },
+        search: {
+          engines: {
+            google: {
+              enabled: true,
+              priority: 1,
+              maxSuggestions: 5,
+              safeSearch: false,
+              cacheConfig: {
+                enabled: true,
+                ttl: 86400000,
+                maxSize: 1000,
+              },
+            },
+          },
+          globalSettings: {
+            enableSuggestions: true,
+            totalMaxSuggestions: 8,
+            suggestionTimeout: 3000,
+          },
+        },
         version: 1,
       }
 
@@ -201,6 +241,26 @@ describe('settingsService', () => {
       const invalidSettings = {
         appearance: { theme: 'invalid' as any, viewMode: 'invalid' as any },
         commands: { 'test:command': { enabled: 'not-boolean' as any } },
+        search: {
+          engines: {
+            google: {
+              enabled: true,
+              priority: 1,
+              maxSuggestions: 5,
+              safeSearch: false,
+              cacheConfig: {
+                enabled: true,
+                ttl: 86400000,
+                maxSize: 1000,
+              },
+            },
+          },
+          globalSettings: {
+            enableSuggestions: true,
+            totalMaxSuggestions: 8,
+            suggestionTimeout: 3000,
+          },
+        },
         version: 1,
       }
 

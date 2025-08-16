@@ -63,7 +63,7 @@ export interface Extension {
 export interface ExtensionMessage<T = unknown> {
   extensionId: string
   commandId: string
-  type: 'execute' | 'search' | 'stream-start' | 'update-query' | 'stop-search'
+  type: 'execute' | 'search' | 'stream-start' | 'update-query' | 'stop-search' | 'register-frontend'
   payload: T
 }
 
