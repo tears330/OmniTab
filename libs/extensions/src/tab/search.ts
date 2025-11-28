@@ -119,6 +119,11 @@ export function tabToSearchResult(tab: chrome.tabs.Tab): SearchResult {
         label: TabActionLabel.COPY_MARKDOWN,
         shortcut: TabActionShortcut.COPY_MARKDOWN,
       },
+      {
+        id: TabActionId.COPY_URL,
+        label: TabActionLabel.COPY_URL,
+        shortcut: TabActionShortcut.COPY_URL,
+      },
     ],
     metadata: {
       windowId: tab.windowId,

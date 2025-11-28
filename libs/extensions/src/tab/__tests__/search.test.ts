@@ -207,6 +207,11 @@ describe('tab Extension Search', () => {
             label: TabActionLabel.COPY_MARKDOWN,
             shortcut: TabActionShortcut.COPY_MARKDOWN,
           },
+          {
+            id: TabActionId.COPY_URL,
+            label: TabActionLabel.COPY_URL,
+            shortcut: TabActionShortcut.COPY_URL,
+          },
         ],
         metadata: {
           windowId: 456,
@@ -366,7 +371,7 @@ describe('tab Extension Search', () => {
 
       const result = tabToSearchResult(mockTab)
 
-      expect(result.actions).toHaveLength(9)
+      expect(result.actions).toHaveLength(10)
       expect(result.actions[0]).toEqual({
         id: TabActionId.SWITCH,
         label: TabActionLabel.SWITCH_TO_TAB,
