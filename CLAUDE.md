@@ -181,18 +181,21 @@ setupDebouncedSearchPipeline(): Observable<{ results: SearchResult[], activeComm
 ```
 
 **Backend-First Principles**:
+
 - **All Logic in Service Worker** - Command parsing, extension coordination, result processing
 - **Frontend Sends Query Only** - No command state or business logic in frontend
 - **Single Source of Truth** - Backend manages enabled commands and active command detection
 - **Streaming Results** - Backend streams processed results to all active frontends
 
 **Key Components**:
+
 - **StreamingSearchService** - Backend RxJS-based reactive search orchestration
 - **Multi-Frontend Broadcasting** - Backend `Map<string, { source, tabId }>` supports all active tabs/popups
 - **Backend Command Detection** - Alias parsing and `activeCommand` determination in service worker
 - **Performance Logging** - Backend structured tracking with `perfLogger.time()` and `perfLogger.trace()`
 
 **Benefits**:
+
 - 🌊 Real-time results as extensions complete (no waiting for slowest)
 - 🚀 Parallel execution with `Observable.merge()` and race condition protection
 - 🏗️ Simplified frontend state with single `activeCommand?: Command` object from backend
@@ -230,6 +233,7 @@ Each extension follows this structure:
 - `index.ts` - Module exports
 
 **Core Extension Special Role**: The core extension handles system-wide operations:
+
 - `PERFORM_SEARCH` - Coordinates search across all extensions via ExtensionRegistry
 - `HELP` - Opens help documentation
 - `RELOAD` - Reloads extension registry
@@ -337,7 +341,7 @@ Using @antfu/eslint-config with flat config:
   6. **Backend** streams results to all active frontends with `{ results[], activeCommand }`
 
 - **Backend-Only Logic**: All command detection, extension coordination, and result processing in service worker
-- **Performance**: 
+- **Performance**:
   - Backend structured logging with `perfLogger.time()` and `perfLogger.trace()`
   - Backend latest-only result aggregation (no accumulation overhead)
   - Backend race condition protection via `switchMap()`
@@ -460,28 +464,32 @@ See `CONTRIBUTING.md` for detailed commit guidelines.
 ### Search Architecture Details
 
 **Streaming Components**:
+
 - `StreamingSearchService` - RxJS-based reactive search orchestration
 - `ExtensionRegistry.initializeStreamingSearch()` - Coordinates streaming setup
 - `SearchResultProcessor.processAndSort()` - Result processing and deduplication
 - `BackgroundMessageBroker` - Multi-frontend result broadcasting
 
 **Frontend Integration**:
+
 - `omniTabStore` - Simplified state with single `activeCommand?: Command`
 - `contentMessageBroker.updateSearchQuery()` - Query streaming without trimming
 - `getSearchResults()` Observable subscription for real-time updates
 
 **Stream Pipeline Architecture**:
+
 ```typescript
 // Query Input → Debounce → Parse → Search → Aggregate → Deliver
 searchSubject
-  .pipe(debounceTime(300))           // User typing pause
-  .pipe(switchMap(executeSearch))    // Cancel previous searches  
-  .pipe(share())                     // Multi-subscriber support
+  .pipe(debounceTime(300)) // User typing pause
+  .pipe(switchMap(executeSearch)) // Cancel previous searches
+  .pipe(share()); // Multi-subscriber support
 ```
 
 **Performance Optimizations**:
+
 - Time-windowed delivery prevents UI blocking
-- Latest-only result maps reduce memory overhead  
+- Latest-only result maps reduce memory overhead
 - Structured performance logging with perfLogger
 - Multi-frontend broadcasting eliminates tab-switch issues
 
@@ -520,7 +528,7 @@ searchSubject
 - Backend query preservation essential for alias parsing ("t " not "t")
 - Backend structured logging with `perfLogger.time()` and `perfLogger.trace()`
 - Follow eslint rules (no semicolons!)
-- Extract logic to actions.ts following best practices  
+- Extract logic to actions.ts following best practices
 - Test backend streaming architecture and multi-frontend scenarios
 - The project uses `pnpm` as package manager
 
@@ -617,3 +625,17 @@ Fixes #89
 **IMPORTANT**: These commit messages directly generate the user-facing changelog. Write them as if explaining to end users what changed and why it matters to them.
 
 - We don't need to mention too many implementation details; let's focus on the key changes in the pull request.
+
+<!-- nx configuration start-->
+<!-- Leave the start & end comments to automatically receive updates. -->
+
+# General Guidelines for working with Nx
+
+- When running tasks (for example build, lint, test, e2e, etc.), always prefer running the task through `nx` (i.e. `nx run`, `nx run-many`, `nx affected`) instead of using the underlying tooling directly
+- You have access to the Nx MCP server and its tools, use them to help the user
+- When answering questions about the repository, use the `nx_workspace` tool first to gain an understanding of the workspace architecture where applicable.
+- When working in individual projects, use the `nx_project_details` mcp tool to analyze and understand the specific project structure and dependencies
+- For questions around nx configuration, best practices or if you're unsure, use the `nx_docs` tool to get relevant, up-to-date docs. Always use this instead of assuming things about nx configuration
+- If the user needs help with an Nx configuration or project graph error, use the `nx_workspace` tool to get any errors
+
+<!-- nx configuration end-->

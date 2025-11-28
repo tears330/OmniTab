@@ -16,7 +16,9 @@ import {
   closeTab,
   closeTabGroup,
   copyCurrentTabAsMarkdown,
+  copyCurrentTabUrl,
   copyTabAsMarkdown,
+  copyTabUrl,
   getCurrentActiveTab,
   groupTabsByDomain,
   muteTab,
@@ -102,6 +104,13 @@ class TabExtension extends BaseExtension {
       name: 'Copy Markdown Link',
       description: 'Copies tab\'s title and URL in Markdown format.',
       alias: [...TAB_ALIASES.COPY_MARKDOWN],
+      type: TabCommandType.ACTION,
+    },
+    {
+      id: TabCommandId.COPY_URL,
+      name: 'Copy Tab URL',
+      description: 'Copies current tab\'s URL to clipboard.',
+      alias: [...TAB_ALIASES.COPY_URL],
       type: TabCommandType.ACTION,
     },
   ]
@@ -205,6 +214,10 @@ class TabExtension extends BaseExtension {
           // Copy current active tab as markdown
           return copyCurrentTabAsMarkdown()
 
+        case TabCommandId.COPY_URL:
+          // Copy current active tab URL
+          return copyCurrentTabUrl()
+
         default:
           // Handle tab-specific actions (switch, close)
           if (payload.resultId) {
@@ -241,6 +254,9 @@ class TabExtension extends BaseExtension {
 
               case TabActionId.COPY_MARKDOWN:
                 return copyTabAsMarkdown(tabId)
+
+              case TabActionId.COPY_URL:
+                return copyTabUrl(tabId)
 
               default:
                 return {

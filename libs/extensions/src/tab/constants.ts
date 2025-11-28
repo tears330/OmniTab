@@ -18,6 +18,7 @@ export enum TabCommandId {
   CLOSE_OTHER_TABS = 'close-others',
   CLOSE_OTHER_GROUPS = 'close-other-groups',
   COPY_MARKDOWN = 'copy-markdown',
+  COPY_URL = 'copy-url',
 }
 
 export enum TabCommandType {
@@ -35,6 +36,7 @@ export enum TabActionId {
   CLOSE_OTHER_GROUPS = 'close-other-groups',
   BOOKMARK = 'bookmark',
   COPY_MARKDOWN = 'copy-markdown',
+  COPY_URL = 'copy-url',
 }
 
 export enum TabActionLabel {
@@ -49,6 +51,7 @@ export enum TabActionLabel {
   CLOSE_OTHER_GROUPS = 'Close Other Groups',
   BOOKMARK_TAB = 'Bookmark Tab',
   COPY_MARKDOWN = 'Copy as Markdown',
+  COPY_URL = 'Copy URL',
 }
 
 export enum TabActionShortcut {
@@ -61,6 +64,7 @@ export enum TabActionShortcut {
   CLOSE_OTHER_GROUPS = 'G',
   BOOKMARK = 'b',
   COPY_MARKDOWN = 'M',
+  COPY_URL = 'u',
 }
 
 export enum TabResultType {
@@ -94,6 +98,8 @@ export const TAB_MESSAGES = {
   BOOKMARK_FAILED: 'Failed to bookmark tab',
   MARKDOWN_COPIED: 'Tab copied as markdown to clipboard',
   MARKDOWN_COPY_FAILED: 'Failed to copy tab as markdown',
+  URL_COPIED: 'Tab URL copied to clipboard',
+  URL_COPY_FAILED: 'Failed to copy tab URL',
 } as const
 
 export const TAB_ALIASES = {
@@ -105,6 +111,7 @@ export const TAB_ALIASES = {
   CLOSE_OTHER_GROUPS: ['cog', 'closeothergroups'],
   CLOSE_OTHER_TABS: ['cot', 'closeothertabs'],
   COPY_MARKDOWN: ['cm', 'copymd', 'markdown'],
+  COPY_URL: ['cu', 'copyurl', 'url'],
 } as const
 
 export const TAB_PLACEHOLDERS = {

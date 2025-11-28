@@ -581,6 +581,59 @@ export async function copyCurrentTabAsMarkdown(): Promise<FrontendActionResponse
 }
 
 /**
+ * Copy tab URL to clipboard
+ */
+export async function copyTabUrl(
+  tabId: number,
+): Promise<FrontendActionResponse> {
+  return new Promise((resolve) => {
+    chrome.tabs.get(tabId, async (tab) => {
+      if (chrome.runtime.lastError) {
+        resolve({
+          success: false,
+          error: chrome.runtime.lastError.message,
+        })
+        return
+      }
+
+      if (!tab.url) {
+        resolve({
+          success: false,
+          error: TAB_MESSAGES.URL_COPY_FAILED,
+        })
+        return
+      }
+
+      // Return the action for the frontend to handle
+      const copyAction: CopyToClipboardAction = {
+        action: 'COPY_TO_CLIPBOARD',
+        text: tab.url,
+      }
+
+      resolve({
+        success: true,
+        data: copyAction,
+      })
+    })
+  })
+}
+
+/**
+ * Copy current active tab URL to clipboard
+ */
+export async function copyCurrentTabUrl(): Promise<FrontendActionResponse> {
+  const activeTab = await getCurrentActiveTab()
+  if (!activeTab?.id) {
+    return {
+      success: false,
+      error: 'No active tab found',
+    }
+  }
+
+  return copyTabUrl(activeTab.id)
+}
+
+/**
  * Ungroup all tab groups in the current window
  */
 export async function ungroupAllTabs(): Promise<ExtensionResponse> {
